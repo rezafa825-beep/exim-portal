@@ -10,9 +10,9 @@ const dbOpen=()=>new Promise((ok,no)=>{const r=indexedDB.open(DB,1);r.onupgraden
 const get=async k=>{const d=await dbOpen();return new Promise((ok,no)=>{const r=d.transaction(STORE).objectStore(STORE).get(k);r.onsuccess=()=>{d.close();ok(r.result||null)};r.onerror=()=>no(r.error)})};
 const put=async(k,v)=>{const d=await dbOpen();return new Promise((ok,no)=>{const t=d.transaction(STORE,'readwrite');t.objectStore(STORE).put(v,k);t.oncomplete=()=>{d.close();ok()};t.onerror=()=>no(t.error)})};
 const active=t=>['Planned','Ongoing','Reschedule'].includes(t.status);
-const validTask=t=>!!(t&&(t.identifier||t.supplier||t.customer||t.item||t.docType||t.count||t.etd||t.notes));
+const validTask=t=>!!(t&&(t.supplier||t.customer||t.item||t.docType||t.count||t.etd||t.notes));
 const dateDMY=v=>{if(!v)return '';const m=String(v).match(/^(\d{4})-(\d{2})-(\d{2})$/);return m?m[3]+'-'+m[2]+'-'+m[1]:v;};
-const taskSummary=t=>{const parts=[];if(t.supplier)parts.push(t.supplier);if(t.customer)parts.push(t.customer);if(t.item)parts.push(t.item);if(t.count)parts.push(t.count+' dokumen');if(t.docType)parts.push(t.docType);if(t.notes)parts.push(t.notes);if(t.etd)parts.push('ETD '+dateDMY(t.etd));return parts.join(' — ');};
+const taskSummary=t=>{const parts=[];if(t.supplier)parts.push(t.supplier);if(t.customer)parts.push(t.customer);if(t.item)parts.push(t.item);if(t.count)parts.push(t.count+' dokumen');if(t.docType)parts.push(t.docType);if(t.notes)parts.push(t.notes);if(t.planned)parts.push('Rencana '+dateDMY(t.planned));if(t.etd)parts.push('ETD '+dateDMY(t.etd));return parts.join(' — ');};
 const status=s=>/cancel|batal/i.test(s)?'Canceled':/sudah masuk/i.test(s)?'Sudah Masuk':/selesai|done/i.test(s)?'Sudah Selesai':/resched|jadwal ulang/i.test(s)?'Reschedule':/ongoing|pending|proses|belum/i.test(s)?'Ongoing':'Planned';
 const val=(s,names)=>{for(const n of names){const m=s.match(new RegExp('(?:^|[|;,])\\s*'+n+'\\s*:\\s*([^|;,]+)','i'));if(m)return m[1].trim()}return ''};
 const category=s=>/dokumen keluar|pembuatan dokumen|bc 2.7 keluar|bc 4.1|customer\s*:/i.test(s)?'outgoing':/pemasukan barang|barang masuk|incoming|bc\s*4\.0|supplier\s*:|asal barang\s*:/i.test(s)?'incoming':'';
@@ -75,7 +75,7 @@ const closing=d=>{
  addGroup('OUTSTANDING / ONGOING',pending,'Tidak ada pekerjaan tertunda.');
  addGroup('NEXT DAY TO DO',pending,'Tidak ada pekerjaan lanjutan.');
  lines.push('','MONTHLY TARGET');
- if(d.target&&d.target.trim())lines.push(d.target.trim());else lines.push('- Belum diisi.');
+ if(d.target&&d.target.trim())lines.push('Monthly Target: '+d.target.trim());else lines.push('- Belum diisi.');
  addGroup('CANCELED',cancel,'Tidak ada pekerjaan canceled.');
  const restore=all.filter(t=>active(t));
  lines.push('','DATA RESTORE — SALIN BARIS DI BAWAH UNTUK MELANJUTKAN');
@@ -92,7 +92,7 @@ export default function ReportTaskManagement(){
  const all=useMemo(()=>data?[...data.incoming,...data.outgoing].filter(validTask):[],[data]),pending=all.filter(t=>active(t)&&(t.status!=='Planned'||!t.planned||t.planned<=data?.date));
  const analyze=()=>{const p=parse(notes);setPreview(p);setError('')};
  const commit=async()=>{let incoming=[...data.incoming],outgoing=[...data.outgoing],added=0,updated=0,target=data.target,general=data.notes;preview.forEach(p=>{if(p.kind==='target'){target=p.value;return}if(p.kind==='note'){general=[general,p.value].filter(Boolean).join('\n');return}const list=p.task.category==='incoming'?incoming:outgoing;const ix=p.task.identifier?list.findIndex(t=>t.identifier&&t.identifier.toLowerCase()===p.task.identifier.toLowerCase()): -1;if(ix>=0){const old=list[ix];list[ix]={...old,...p.task,id:old.id,notes:[old.notes,p.task.notes].filter(Boolean).join(' | ')};updated++}else{list.push(p.task);added++}});await save({...data,incoming,outgoing,target,notes:general});setPreview(null);setNotes('');setToast(added+' pekerjaan baru · '+updated+' diperbarui')};
- const update=async(cat,task,key,value)=>{const patch={[key]:value};if(key==='status'&&value==='Reschedule')patch.planned=tomorrowJakarta();const next=data[cat].map(t=>t.id===task.id?{...t,...patch,manualDraft:false}:t);await save({...data,[cat]:next})};
+ const update=async(cat,task,key,value)=>{const patch={[key]:value};if(key==='status'&&value==='Reschedule')patch.planned=tomorrowJakarta();const next=data[cat].map(t=>{if(t.id!==task.id)return t;const merged={...t,...patch};return {...merged,manualDraft:!validTask(merged)}});await save({...data,[cat]:next})};
  const addManual=async(cat)=>{const draft={id:id(),category:cat,status:'Planned',planned:'',manualDraft:true};await save({...data,[cat]:[...data[cat],draft]});setTab(cat)};
  const remove=async(cat,task)=>{if(confirm('Hapus pekerjaan ini?'))save({...data,[cat]:data[cat].filter(t=>t.id!==task.id)})};
  const copy=async()=>{const txt=closing(data);setClosingText(txt);try{await navigator.clipboard.writeText(txt);setToast('Report Closing berhasil disalin')}catch{setToast('Pratinjau Report Closing siap disalin')}};
