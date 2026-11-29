@@ -17,7 +17,7 @@ const mergeText=(a,b)=>[...new Set([a,b].map(x=>String(x||'').trim()).filter(Boo
 const dateDMY=v=>{if(!v)return '';const m=String(v).match(/^(\d{4})-(\d{2})-(\d{2})$/);return m?m[3]+'-'+m[2]+'-'+m[1]:v;};
 const taskSummary=t=>{const parts=[];if(t.supplier)parts.push(t.supplier);if(t.customer)parts.push(t.customer);if(t.item)parts.push(t.item);if(t.count)parts.push(t.count+' dokumen');if(t.docType)parts.push(t.docType);if(t.notes)parts.push(t.notes);if(t.planned)parts.push('Rencana '+dateDMY(t.planned));if(t.etd)parts.push('ETD '+dateDMY(t.etd));return parts.join(' — ');};
 const status=s=>/cancel|batal/i.test(s)?'Canceled':/sudah masuk/i.test(s)?'Sudah Masuk':/selesai|done/i.test(s)?'Sudah Selesai':/resched|jadwal ulang/i.test(s)?'Reschedule':/ongoing|pending|proses|belum/i.test(s)?'Ongoing':'Planned';
-const val=(s,names)=>{for(const n of names){const m=s.match(new RegExp('(?:^|[|;,])\\s*'+n+'\\s*:\\s*([^|;,]+)','i'));if(m)return m[1].trim()}return ''};
+const val=(s,names)=>{for(const n of names){const m=s.match(new RegExp('(?:^|[|;,])\s*'+n+'\s*:\s*([^|;,]+)','i'));if(m)return m[1].trim()}return ''};
 const category=s=>/dokumen keluar|pembuatan dokumen|bc 2.7 keluar|bc 4.1|customer\s*:/i.test(s)?'outgoing':/pemasukan barang|barang masuk|incoming|bc\s*4\.0|supplier\s*:|asal barang\s*:/i.test(s)?'incoming':'';
 const parse=s=>{
  const out=[];let section='',planned='',row=0,reportMode=false,inRestore=false;
@@ -29,10 +29,10 @@ const parse=s=>{
   if(/^REPORT CLOSING/i.test(line)){reportMode=true;inRestore=false;section='';continue}
   if(/^DATA RESTORE/i.test(line)){reportMode=true;inRestore=true;section='';continue}
   if(reportMode&&!inRestore){
-   if(/^Monthly Target:/i.test(line)){out.push({kind:'target',value:line.replace(/^Monthly Target:\\s*/i,'')});continue}
+   if(/^Monthly Target:/i.test(line)){out.push({kind:'target',value:line.replace(/^Monthly Target:\s*/i,'')});continue}
    continue;
   }
-  if(reportMode&&inRestore&&!/^(?:PEMASUKAN BARANG|DOKUMEN KELUAR)\\s*\\|/i.test(line))continue;
+  if(reportMode&&inRestore&&!/^(?:PEMASUKAN BARANG|DOKUMEN KELUAR)\s*\|/i.test(line))continue;
   if(/akan ada barang masuk|pemasukan barang/i.test(line)){section='incoming';planned=headerDate(line)||planned;row=0;continue}
   if(/akan ada pembuatan dokumen|pembuatan dokumen/i.test(line)){section='outgoing';planned=headerDate(line)||planned;row=0;continue}
   if(/^(REPORT CLOSING|Tanggal:|REPORT TODAY|OUTSTANDING|NEXT DAY|MONTHLY TARGET|CANCELED|DATA RESTORE)/i.test(line)||/^(PEMASUKAN BARANG|DOKUMEN KELUAR)$/i.test(line)||line.startsWith('- '))continue;
