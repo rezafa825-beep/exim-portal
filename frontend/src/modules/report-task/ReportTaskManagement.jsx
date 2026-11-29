@@ -44,8 +44,11 @@ const parse=s=>{
     if(itemParens){notes=[notes,clean(itemParens[1])].filter(Boolean).join('; ');item=clean(item.slice(0,itemParens.index));}
     out.push({kind:'task',task:{id:id(),category:'incoming',rowNumber:String(row),identifier:'',supplier,customer:'',item,docType:'',count:'',planned,status:'Planned',etd:'',notes}});
    }else{
-    const m=body.match(/^(.+?)\s+(\d+)\s+dokumen(?:\s+(.+?))?(?:\s+ETD\s+(\d{2}-\d{2}-\d{4}))?\s*$/i);
-    if(m)out.push({kind:'task',task:{id:id(),category:'outgoing',rowNumber:String(row),identifier:'',supplier:'',customer:clean(m[1]),item:'',docType:clean(m[3]||''),count:m[2],planned,etd:toISO(m[4]||''),status:'Planned',notes:''}});
+    const etdMatch=body.match(/\s+ETD\s+(\d{2}-\d{2}-\d{4})\s*$/i);
+    const etd=toISO(etdMatch?etdMatch[1]:'');
+    const detail=etdMatch?clean(body.slice(0,etdMatch.index)):body;
+    const m=detail.match(/^(.+?)\s+(\d+)\s+dokumen(?:\s+(.+))?$/i);
+    if(m)out.push({kind:'task',task:{id:id(),category:'outgoing',rowNumber:String(row),identifier:'',supplier:'',customer:clean(m[1]),item:'',docType:clean(m[3]||''),count:m[2],planned,etd,status:'Planned',notes:''}});
     else out.push({kind:'note',value:body});
    }
    continue;
