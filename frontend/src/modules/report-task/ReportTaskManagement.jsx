@@ -13,7 +13,49 @@ const active=t=>['Planned','Ongoing','Reschedule'].includes(t.status);
 const status=s=>/cancel|batal/i.test(s)?'Canceled':/sudah masuk/i.test(s)?'Sudah Masuk':/selesai|done/i.test(s)?'Sudah Selesai':/resched|jadwal ulang/i.test(s)?'Reschedule':/ongoing|pending|proses|belum/i.test(s)?'Ongoing':'Planned';
 const val=(s,names)=>{for(const n of names){const m=s.match(new RegExp('(?:^|[|;,])\\s*'+n+'\\s*:\\s*([^|;,]+)','i'));if(m)return m[1].trim()}return ''};
 const category=s=>/dokumen keluar|pembuatan dokumen|bc 2.7 keluar|bc 4.1|customer\s*:/i.test(s)?'outgoing':/pemasukan barang|barang masuk|incoming|bc\s*4\.0|supplier\s*:|asal barang\s*:/i.test(s)?'incoming':'';
-const parse=s=>s.split(/\r?\n/).map(x=>x.trim()).filter(x=>x&&!/^(REPORT CLOSING|Tanggal:|REPORT TODAY|OUTSTANDING|NEXT DAY|MONTHLY TARGET|CANCELED|DATA RESTORE)/i.test(x)&&!x.startsWith('- ')).map(line=>{const c=category(line),st=line.match(/\[([^\]]+)\]/);if(c||/^(?:PEMASUKAN BARANG|DOKUMEN KELUAR)\s*\|/i.test(line)){const out=c==='outgoing'||/^DOKUMEN KELUAR/i.test(line);return {kind:'task',task:{id:id(),category:out?'outgoing':'incoming',identifier:val(line,['ID','Nomor','No']),supplier:val(line,['Supplier','Asal barang']),customer:val(line,['Customer']),item:val(line,['Barang','Jenis barang']),docType:val(line,['Dokumen','Jenis dokumen','BC']),count:val(line,['Jumlah dokumen','Qty dok']),planned:val(line,['Rencana','Tanggal rencana']),etd:val(line,['ETD']),status:status(st?.[1]||val(line,['Status'])),notes:val(line,['Notes','Catatan','Keterangan'])}}}if(/^CATATAN UMUM:/i.test(line))return {kind:'note',value:line.replace(/^CATATAN UMUM:\s*/i,'')};if(/monthly target|target bulanan|target\s*:/i.test(line))return {kind:'target',value:line.replace(/^.*?(?:monthly target|target bulanan|target)\s*:\s*/i,'')};return {kind:'note',value:line}}).filter(Boolean);
+const parse=s=>{
+ const out=[];let section='',planned='',row=0;
+ const toISO=v=>{const m=v&&v.match(/\b(\d{2})-(\d{2})-(\d{4})\b/);return m?m[3]+'-'+m[2]+'-'+m[1]:''};
+ const headerDate=line=>{const m=line.match(/\b(\d{2}-\d{2}-\d{4})\b/);return m?toISO(m[1]):''};
+ const clean=v=>v?v.replace(/\s+/g,' ').trim():'';
+ for(const raw of s.split(/\r?\n/)){
+  const line=raw.trim();if(!line)continue;
+  if(/akan ada barang masuk|pemasukan barang/i.test(line)){section='incoming';planned=headerDate(line)||planned;row=0;continue}
+  if(/akan ada pembuatan dokumen|pembuatan dokumen/i.test(line)){section='outgoing';planned=headerDate(line)||planned;row=0;continue}
+  if(/^(REPORT CLOSING|Tanggal:|REPORT TODAY|OUTSTANDING|NEXT DAY|MONTHLY TARGET|CANCELED|DATA RESTORE)/i.test(line)||line.startsWith('- '))continue;
+  if(/^CATATAN UMUM:/i.test(line)){out.push({kind:'note',value:line.replace(/^CATATAN UMUM:\s*/i,'')});continue}
+  if(/^(?:PEMASUKAN BARANG|DOKUMEN KELUAR)\s*\|/i.test(line)||category(line)){
+   const c=category(line)||(/^DOKUMEN KELUAR/i.test(line)?'outgoing':'incoming');
+   const st=line.match(/\[([^\]]+)\]/);
+   const task={id:id(),category:c,identifier:val(line,['ID','Nomor','No']),supplier:val(line,['Supplier','Asal barang']),customer:val(line,['Customer']),item:val(line,['Barang','Jenis barang']),docType:val(line,['Dokumen','Jenis dokumen','BC']),count:val(line,['Jumlah dokumen','Qty dok']),planned:val(line,['Rencana','Tanggal rencana']),etd:val(line,['ETD']),status:status(st?.[1]||val(line,['Status'])),notes:val(line,['Notes','Catatan','Keterangan'])};
+   out.push({kind:'task',task});continue;
+  }
+  const numbered=line.match(/^\s*(\d+)\s*[\.\)]\s*(.+)$/);
+  if(section&&numbered){
+   row++;
+   const body=clean(numbered[2]);
+   if(section==='incoming'){
+    const dash=body.match(/^(.+?)\s+-\s+(.+)$/);
+    let supplier=dash?clean(dash[1]):body,item=dash?clean(dash[2]):'';
+    let notes='';
+    const parens=supplier.match(/\s*\(([^()]*)\)\s*$/);
+    if(parens){notes=clean(parens[1]);supplier=clean(supplier.slice(0,parens.index));}
+    const itemParens=item.match(/\s*\(([^()]*)\)\s*$/);
+    if(itemParens){notes=[notes,clean(itemParens[1])].filter(Boolean).join('; ');item=clean(item.slice(0,itemParens.index));}
+    out.push({kind:'task',task:{id:id(),category:'incoming',rowNumber:String(row),identifier:'',supplier,customer:'',item,docType:'',count:'',planned,status:'Planned',etd:'',notes}});
+   }else{
+    const m=body.match(/^(.+?)\s+(\d+)\s+dokumen(?:\s+(.+?))?(?:\s+ETD\s+(\d{2}-\d{2}-\d{4}))?\s*$/i);
+    if(m)out.push({kind:'task',task:{id:id(),category:'outgoing',rowNumber:String(row),identifier:'',supplier:'',customer:clean(m[1]),item:'',docType:clean(m[3]||''),count:m[2],planned,etd:toISO(m[4]||''),status:'Planned',notes:''}});
+    else out.push({kind:'note',value:body});
+   }
+   continue;
+  }
+  if(/monthly target|target bulanan|target\s*:/i.test(line)){out.push({kind:'target',value:line.replace(/^.*?(?:monthly target|target bulanan|target)\s*:\s*/i,'')});continue}
+  if(section&&/^(dear all|selamat|terima kasih)/i.test(line))continue;
+  out.push({kind:'note',value:line});
+ }
+ return out;
+};
 const taskLine=t=>{const a=[];[['ID',t.identifier],['Supplier',t.supplier],['Customer',t.customer],['Barang',t.item],['Dokumen',t.docType],['Jumlah dokumen',t.count],['Rencana',t.planned],['ETD',t.etd],['Notes',t.notes]].forEach(([k,v])=>{if(v)a.push(k+': '+v)});return 'Status: '+t.status+' | '+a.join(' | ')};
 const closing=d=>{const all=[...d.incoming,...d.outgoing],done=all.filter(t=>['Sudah Masuk','Sudah Selesai'].includes(t.status)),pending=all.filter(active),cancel=all.filter(t=>t.status==='Canceled');return ['REPORT CLOSING EXIM','Tanggal: '+d.date,'','REPORT TODAY',...(done.length?done.map(taskLine):['- Tidak ada pekerjaan selesai.']),'','OUTSTANDING / ONGOING',...(pending.length?pending.map(taskLine):['- Tidak ada pekerjaan tertunda.']),'','NEXT DAY TO DO',...(pending.length?pending.map(taskLine):['- Tidak ada pekerjaan lanjutan.']),'','MONTHLY TARGET','Monthly Target: '+(d.target||''),'','CANCELED',...(cancel.length?cancel.map(taskLine):['- Tidak ada pekerjaan canceled.']),'','DATA RESTORE — SALIN BARIS DI BAWAH UNTUK MELANJUTKAN',...d.incoming.map(t=>'PEMASUKAN BARANG | '+taskLine(t)),...d.outgoing.map(t=>'DOKUMEN KELUAR | '+taskLine(t)),d.notes?'':'',d.notes?'CATATAN UMUM: '+d.notes:''].filter(x=>x!==undefined).join('\n')};
 const download=(name,txt)=>{const u=URL.createObjectURL(new Blob([txt],{type:name.endsWith('.json')?'application/json;charset=utf-8':'text/plain;charset=utf-8'}));const a=document.createElement('a');a.href=u;a.download=name;a.click();URL.revokeObjectURL(u)};
