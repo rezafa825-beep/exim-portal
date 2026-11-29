@@ -20,12 +20,19 @@ const status=s=>/cancel|batal/i.test(s)?'Canceled':/sudah masuk/i.test(s)?'Sudah
 const val=(s,names)=>{for(const n of names){const m=s.match(new RegExp('(?:^|[|;,])\\s*'+n+'\\s*:\\s*([^|;,]+)','i'));if(m)return m[1].trim()}return ''};
 const category=s=>/dokumen keluar|pembuatan dokumen|bc 2.7 keluar|bc 4.1|customer\s*:/i.test(s)?'outgoing':/pemasukan barang|barang masuk|incoming|bc\s*4\.0|supplier\s*:|asal barang\s*:/i.test(s)?'incoming':'';
 const parse=s=>{
- const out=[];let section='',planned='',row=0;
+ const out=[];let section='',planned='',row=0,reportMode=false,inRestore=false;
  const toISO=v=>{const m=v&&v.match(/\b(\d{2})-(\d{2})-(\d{4})\b/);return m?m[3]+'-'+m[2]+'-'+m[1]:''};
  const headerDate=line=>{const m=line.match(/\b(\d{2}-\d{2}-\d{4})\b/);return m?toISO(m[1]):''};
  const clean=v=>v?v.replace(/\s+/g,' ').trim():'';
  for(const raw of s.split(/\r?\n/)){
   const line=raw.trim();if(!line)continue;
+  if(/^REPORT CLOSING/i.test(line)){reportMode=true;inRestore=false;section='';continue}
+  if(/^DATA RESTORE/i.test(line)){reportMode=true;inRestore=true;section='';continue}
+  if(reportMode&&!inRestore){
+   if(/^Monthly Target:/i.test(line)){out.push({kind:'target',value:line.replace(/^Monthly Target:\\s*/i,'')});continue}
+   continue;
+  }
+  if(reportMode&&inRestore&&!/^(?:PEMASUKAN BARANG|DOKUMEN KELUAR)\\s*\\|/i.test(line))continue;
   if(/akan ada barang masuk|pemasukan barang/i.test(line)){section='incoming';planned=headerDate(line)||planned;row=0;continue}
   if(/akan ada pembuatan dokumen|pembuatan dokumen/i.test(line)){section='outgoing';planned=headerDate(line)||planned;row=0;continue}
   if(/^(REPORT CLOSING|Tanggal:|REPORT TODAY|OUTSTANDING|NEXT DAY|MONTHLY TARGET|CANCELED|DATA RESTORE)/i.test(line)||/^(PEMASUKAN BARANG|DOKUMEN KELUAR)$/i.test(line)||line.startsWith('- '))continue;
