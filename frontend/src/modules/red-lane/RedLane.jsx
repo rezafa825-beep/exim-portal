@@ -31,7 +31,7 @@ async function exportWord(doc){
   const item=doc.items[i];
   const qty=[item.qty,item.unit].filter(Boolean).join(' ');
   const packageText=[item.packageQty,item.packageType].filter(Boolean).join(' ');
-  const detail=[String(i+1)+'. '+(item.itemCode||'—'),qty?'QTY '+qty:'',packageText?'kemasan '+packageText:''].filter(Boolean).join('   ');
+  const detail=[String(item.series||i+1)+'. '+(item.itemCode||'—'),qty?'QTY '+qty:'',packageText?'kemasan '+packageText:''].filter(Boolean).join('   ');
   children.push(new Paragraph({keepNext:true,spacing:{before:220,after:140},children:[new TextRun({text:detail,bold:true,font:'Arial',size:23})]}));
   const photos=item.photos||[];
   if(!photos.length){children.push(p('Foto barang belum ditambahkan.',{color:'777777',after:180}));continue}
@@ -65,7 +65,7 @@ function RedLane(){
  const save=async()=>{if(!doc.documentCode.trim()||!doc.registerNumber.trim()||!doc.documentDate){setError('Lengkapi kode jenis dokumen, nomor daftar, dan tanggal daftar.');return}if(!doc.items.length||doc.items.some(x=>!x.series.trim()||!x.itemCode.trim()||!x.qty.trim()||!x.unit.trim()||!x.packageQty.trim()||!x.packageType.trim())){setError('Lengkapi seluruh data wajib pada setiap barang.');return}setBusy(true);try{await saveDoc(doc);await refresh();setToast('Draft berhasil disimpan di browser ini.');setError('')}catch(e){setError('Gagal menyimpan draft: '+e.message)}finally{setBusy(false)}};
  const load=d=>{setDoc({...d,items:d.items.map(x=>({...x,photos:x.photos||[]}))});setTab('form');setError('');setToast('Draft dibuka.')};
  const removeDraft=async id=>{if(!window.confirm('Hapus draft dokumentasi ini dari browser?'))return;await deleteDoc(id);await refresh();setToast('Draft dihapus.')};
- const exportFile=async()=>{if(!doc.documentCode.trim()||!doc.registerNumber.trim()||!doc.documentDate){setError('Lengkapi informasi dokumen terlebih dahulu.');return}if(doc.items.some(x=>!x.series.trim()||!x.itemCode.trim()||!x.qty.trim()||!x.unit.trim()||!x.packageQty.trim()||!x.packageType.trim())){setError('Lengkapi seluruh data wajib pada setiap barang.');return}setBusy(true);try{await exportWord(doc);setToast('Dokumen Word berhasil dibuat.');setError('')}catch(e){setError('Export Word gagal: '+e.message)}finally{setBusy(false)}};
+ const exportFile=async()=>{if(!doc.documentCode.trim()||!doc.registerNumber.trim()||!doc.documentDate){setError('Lengkapi informasi dokumen terlebih dahulu.');return}if(doc.items.some(x=>!x.series.trim()||!x.itemCode.trim()||!x.qty.trim()||!x.unit.trim()||!x.packageQty.trim()||!x.packageType.trim())){setError('Lengkapi seluruh data wajib pada setiap barang.');return}if(doc.items.some(x=>!x.photos.length)){setError('Setiap barang harus memiliki minimal satu foto sebelum diekspor ke Word.');return}setBusy(true);try{await exportWord(doc);setToast('Dokumen Word berhasil dibuat.');setError('')}catch(e){setError('Export Word gagal: '+e.message)}finally{setBusy(false)}};
  const totalPhotos=useMemo(()=>doc.items.reduce((n,x)=>n+x.photos.length,0),[doc]);
  return <main className="rl-page">
   <header className="rl-heading"><div><small>REZA SYSTEM · DOCUMENTATION WORKSPACE</small><h1>Dokumentasi Jalur Merah</h1><p>Buat dokumentasi fisik barang yang terkena pemeriksaan jalur merah dan ekspor langsung ke Microsoft Word.</p></div><div className="rl-heading-mark">RM</div></header>
