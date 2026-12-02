@@ -15,7 +15,28 @@ const listDocs=async()=>{const db=await openDB();return new Promise((resolve,rej
 const deleteDoc=async id=>{const db=await openDB();return new Promise((resolve,reject)=>{const tx=db.transaction(STORE,'readwrite');tx.objectStore(STORE).delete(id);tx.oncomplete=()=>{db.close();resolve()};tx.onerror=()=>{db.close();reject(tx.error)}})};
 const formatDate=v=>{if(!v)return '—';const m=String(v).match(/^(\d{4})-(\d{2})-(\d{2})$/);return m?m[3]+'-'+m[2]+'-'+m[1]:v};
 const photoUrl=blob=>URL.createObjectURL(blob);
-const fitImage=async blob=>{const bitmap=await createImageBitmap(blob);const scale=Math.min(250/bitmap.width,170/bitmap.height,1);const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();return {data:new Uint8Array(await new Promise(resolve=>canvas.toBlob(async b=>resolve(await b.arrayBuffer()),'image/jpeg',0.88))),width:canvas.width,height:canvas.height}};
+const fitImage=async blob=>{
+ const bitmap=await createImageBitmap(blob);
+ const sourceWidth=bitmap.width;
+ const sourceHeight=bitmap.height;
+ bitmap.close();
+ let imageBlob=blob;
+ if(!['image/jpeg','image/png'].includes(blob.type)){
+  const image=await createImageBitmap(blob);
+  const canvas=document.createElement('canvas');
+  canvas.width=image.width;
+  canvas.height=image.height;
+  canvas.getContext('2d').drawImage(image,0,0);
+  image.close();
+  imageBlob=await new Promise((resolve,reject)=>canvas.toBlob(result=>result?resolve(result):reject(new Error('Gagal memproses foto.')),'image/png'));
+ }
+ const scale=Math.min(300/sourceWidth,220/sourceHeight,1);
+ return {
+  data:new Uint8Array(await imageBlob.arrayBuffer()),
+  width:Math.max(1,Math.round(sourceWidth*scale)),
+  height:Math.max(1,Math.round(sourceHeight*scale))
+ };
+};
 const border={style:BorderStyle.SINGLE,size:1,color:'D9DEE7'};
 const cellMargins={top:100,bottom:100,left:100,right:100};
 const p=(text,options={})=>new Paragraph({children:[new TextRun({text:String(text??''),font:'Arial',size:options.size||22,bold:!!options.bold,color:options.color||'202938'})],spacing:{after:options.after??100},alignment:options.align});
