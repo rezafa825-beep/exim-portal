@@ -47,10 +47,11 @@ async function exportWord(doc){
    children.push(new Paragraph({spacing:{after:80},children:[]}));
   }
  }
- const document=new Document({sections:[{properties:{page:{size:{width:11906,height:16838},margin:{top:900,right:900,bottom:900,left:900}}},children}]});
- const blob=await Packer.toBlob(document);
+ const docxDocument=new Document({sections:[{properties:{page:{size:{width:11906,height:16838},margin:{top:900,right:900,bottom:900,left:900}}},children}]});
+ const blob=await Packer.toBlob(docxDocument);
  const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='Dokumentasi_Jalur_Merah_'+(doc.registerNumber||'Dokumen')+'.docx';a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);
 }
+function PhotoPreview({photo,onRemove}){const [src,setSrc]=useState('');useEffect(()=>{const url=URL.createObjectURL(photo.blob);setSrc(url);return()=>URL.revokeObjectURL(url)},[photo.blob]);return <div className="rl-photo"><img src={src} alt={photo.name}/><div><span title={photo.name}>{photo.name}</span><button onClick={onRemove} title="Hapus foto">×</button></div></div>}
 function RedLane(){
  const [doc,setDoc]=useState(emptyDoc),[drafts,setDrafts]=useState([]),[tab,setTab]=useState('form'),[toast,setToast]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false);
  const refresh=async()=>setDrafts(await listDocs());
@@ -79,7 +80,7 @@ function RedLane(){
     <div className="rl-items">{doc.items.map((item,index)=><article className="rl-item" key={item.id}><div className="rl-item-head"><div><span className="rl-item-number">BARANG {index+1}</span><h3>{item.itemCode||'Item baru'}</h3></div><button className="rl-icon-button danger" title="Hapus barang" onClick={()=>removeItem(item.id)}>×</button></div>
      <div className="rl-fields item-fields"><label>Nomor Seri Barang <input value={item.series} onChange={e=>updateItem(item.id,'series',e.target.value)} placeholder="Contoh: 1 atau A-01"/></label><label>Kode Item <input value={item.itemCode} onChange={e=>updateItem(item.id,'itemCode',e.target.value)} placeholder="Contoh: PSO123"/></label><label>Quantity <input type="number" min="0" step="any" value={item.qty} onChange={e=>updateItem(item.id,'qty',e.target.value)} placeholder="5"/></label><label>Satuan <input value={item.unit} onChange={e=>updateItem(item.id,'unit',e.target.value)} placeholder="Pairs"/></label><label>Jumlah Kemasan <input type="number" min="0" step="any" value={item.packageQty} onChange={e=>updateItem(item.id,'packageQty',e.target.value)} placeholder="1"/></label><label>Jenis Kemasan <input value={item.packageType} onChange={e=>updateItem(item.id,'packageType',e.target.value)} placeholder="BG"/></label></div>
      <div className="rl-photo-head"><div><b>Foto fisik barang</b><small>{item.photos.length} foto terlampir</small></div><label className="rl-upload">＋ Upload Foto<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple onChange={e=>{addPhotos(item.id,e.target.files);e.target.value=''}}/></label></div>
-     {item.photos.length?<div className="rl-photo-grid">{item.photos.map(photo=><div className="rl-photo" key={photo.id}><img src={photoUrl(photo.blob)} alt={photo.name}/><div><span title={photo.name}>{photo.name}</span><button onClick={()=>removePhoto(item.id,photo.id)} title="Hapus foto">×</button></div></div>)}</div>:<div className="rl-empty-photos"><span>▧</span><b>Belum ada foto</b><small>Upload satu atau beberapa foto kondisi fisik barang ini.</small></div>}
+     {item.photos.length?<div className="rl-photo-grid">{item.photos.map(photo=><PhotoPreview key={photo.id} photo={photo} onRemove={()=>removePhoto(item.id,photo.id)}/>)}</div>:<div className="rl-empty-photos"><span>▧</span><b>Belum ada foto</b><small>Upload satu atau beberapa foto kondisi fisik barang ini.</small></div>}
     </article>)}</div><button className="rl-add-item" onClick={addItem}>＋ Tambahkan barang berikutnya</button>
    </section>
    <section className="rl-bottom-actions"><div><b>Siap membuat dokumentasi?</b><small>Periksa kembali data dan foto sebelum ekspor Word.</small></div><div><button className="rl-button secondary" onClick={save} disabled={busy}>Simpan Draft</button><button className="rl-button primary" onClick={exportFile} disabled={busy}>{busy?'MEMPROSES…':'⇩ Export Word (.docx)'}</button></div></section>
