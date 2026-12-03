@@ -1,4 +1,5 @@
 import React,{useEffect,useMemo,useState} from 'react';
+import * as XLSX from 'xlsx';
 import {createRoot} from 'react-dom/client';
 import {Document,Packer,Paragraph,TextRun,ImageRun,Table,TableRow,TableCell,WidthType,AlignmentType,BorderStyle,HeadingLevel} from 'docx';
 import './redLane.css';
@@ -15,6 +16,29 @@ const listDocs=async()=>{const db=await openDB();return new Promise((resolve,rej
 const deleteDoc=async id=>{const db=await openDB();return new Promise((resolve,reject)=>{const tx=db.transaction(STORE,'readwrite');tx.objectStore(STORE).delete(id);tx.oncomplete=()=>{db.close();resolve()};tx.onerror=()=>{db.close();reject(tx.error)}})};
 const formatDate=v=>{if(!v)return '—';const m=String(v).match(/^(\d{4})-(\d{2})-(\d{2})$/);return m?m[3]+'-'+m[2]+'-'+m[1]:v};
 const photoUrl=blob=>URL.createObjectURL(blob);
+const EXCEL_HEADERS=['No','Kode Item','Quantity','Satuan','Jumlah Kemasan','Jenis Kemasan'];
+function downloadExcelTemplate(){
+ const dataSheet=XLSX.utils.aoa_to_sheet([EXCEL_HEADERS]);
+ dataSheet['!cols']=[{wch:14},{wch:22},{wch:14},{wch:14},{wch:18},{wch:18}];
+ dataSheet['!autofilter']={ref:'A1:F1'};
+ const guideSheet=XLSX.utils.aoa_to_sheet([
+  ['PETUNJUK PENGISIAN TEMPLATE DOKUMENTASI JALUR MERAH'],
+  ['1. Isi data barang pada sheet "Data Barang".'],
+  ['2. Kolom No diisi nomor seri barang secara manual.'],
+  ['3. Isi Kode Item, Quantity, Satuan, Jumlah Kemasan, dan Jenis Kemasan.'],
+  ['4. Satu baris untuk satu item barang. Jangan menggabungkan (merge) cell.'],
+  ['5. Jangan mengubah nama header pada baris pertama.'],
+  ['6. Kolom No dan Kode Item sebaiknya menggunakan format Text agar angka nol di depan tidak hilang.'],
+  ['7. Foto barang diunggah langsung pada sistem setelah data Excel diimpor.'],
+  ['8. Baris yang benar-benar kosong akan diabaikan.']
+ ]);
+ guideSheet['!cols']=[{wch:105}];
+ const wb=XLSX.utils.book_new();
+ XLSX.utils.book_append_sheet(wb,dataSheet,'Data Barang');
+ XLSX.utils.book_append_sheet(wb,guideSheet,'Petunjuk');
+ XLSX.writeFile(wb,'Template_Dokumentasi_Jalur_Merah.xlsx');
+}
+
 const fitImage=async blob=>{
  const bitmap=await createImageBitmap(blob);
  const sourceWidth=bitmap.width;
@@ -75,12 +99,47 @@ async function exportWord(doc){
 function PhotoPreview({photo,onRemove}){const [src,setSrc]=useState('');useEffect(()=>{const url=URL.createObjectURL(photo.blob);setSrc(url);return()=>URL.revokeObjectURL(url)},[photo.blob]);return <div className="rl-photo"><img src={src} alt={photo.name}/><div><span title={photo.name}>{photo.name}</span><button onClick={onRemove} title="Hapus foto">×</button></div></div>}
 function RedLane(){
  const [doc,setDoc]=useState(emptyDoc),[drafts,setDrafts]=useState([]),[tab,setTab]=useState('form'),[toast,setToast]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false);
+ const [importing,setImporting]=useState(false);
  const refresh=async()=>setDrafts(await listDocs());
  useEffect(()=>{refresh().catch(e=>setError('Gagal membuka penyimpanan lokal: '+e.message))},[]);
  const setField=(key,value)=>setDoc(d=>({...d,[key]:value}));
  const updateItem=(id,key,value)=>setDoc(d=>({...d,items:d.items.map(x=>x.id===id?{...x,[key]:value}:x)}));
  const addPhotos=(id,files)=>{const incoming=[...files].filter(f=>/^image\/(jpeg|png|webp|gif)$/i.test(f.type));if(!incoming.length){setError('Pilih file gambar JPG, PNG, WEBP, atau GIF.');return}setDoc(d=>({...d,items:d.items.map(x=>x.id===id?{...x,photos:[...x.photos,...incoming.map(blob=>({id:makeId(),name:blob.name,blob}))]}:x)}));setError('')};
  const removePhoto=(itemId,photoId)=>setDoc(d=>({...d,items:d.items.map(x=>x.id===itemId?{...x,photos:x.photos.filter(y=>y.id!==photoId)}:x)}));
+ const importExcel=async file=>{
+  if(!file)return;
+  setImporting(true);setError('');
+  try{
+   const buffer=await file.arrayBuffer();
+   const workbook=XLSX.read(buffer,{type:'array',raw:false});
+   const sheet=workbook.Sheets['Data Barang']||workbook.Sheets[workbook.SheetNames[0]];
+   if(!sheet)throw new Error('Sheet Data Barang tidak ditemukan.');
+   const rows=XLSX.utils.sheet_to_json(sheet,{defval:'',raw:false});
+   if(!rows.length)throw new Error('Excel belum berisi data barang.');
+   const normalize=value=>String(value??'').trim().toLowerCase().replace(/\s+/g,' ');
+   const headerMap={};
+   for(const key of Object.keys(rows[0]))headerMap[normalize(key)]=key;
+   const required=['no','kode item','quantity','satuan','jumlah kemasan','jenis kemasan'];
+   const missing=required.filter(key=>!headerMap[key]);
+   if(missing.length)throw new Error('Header tidak sesuai template. Kolom yang belum ada: '+missing.join(', ')+'.');
+   const imported=[];
+   const invalid=[];
+   rows.forEach((row,index)=>{
+    const values=required.map(key=>String(row[headerMap[key]]??'').trim());
+    if(values.every(value=>!value))return;
+    if(values.some(value=>!value)){invalid.push(index+2);return;}
+    imported.push({id:makeId(),series:values[0],itemCode:values[1],qty:values[2],unit:values[3],packageQty:values[4],packageType:values[5],photos:[]});
+   });
+   if(invalid.length)throw new Error('Ada data belum lengkap pada baris Excel: '+invalid.join(', ')+'. Lengkapi seluruh kolom atau kosongkan satu baris tersebut.');
+   if(!imported.length)throw new Error('Tidak ada baris data barang yang bisa diimpor.');
+   setDoc(current=>{
+    const hasExisting=current.items.some(item=>item.series.trim()||item.itemCode.trim()||item.qty.trim()||item.packageQty.trim()||item.photos.length);
+    return {...current,items:hasExisting?[...current.items,...imported]:imported};
+   });
+   setToast(imported.length+' barang berhasil diimpor. Silakan periksa data lalu unggah foto setiap barang.');
+  }catch(e){setError('Import Excel gagal: '+e.message)}
+  finally{setImporting(false)}
+ };
  const addItem=()=>setDoc(d=>({...d,items:[...d.items,emptyItem()]}));
  const removeItem=id=>{if(doc.items.length===1){setToast('Minimal harus ada satu barang.');return}setDoc(d=>({...d,items:d.items.filter(x=>x.id!==id)}))};
  const save=async()=>{if(!doc.documentCode.trim()||!doc.registerNumber.trim()||!doc.documentDate){setError('Lengkapi kode jenis dokumen, nomor daftar, dan tanggal daftar.');return}if(!doc.items.length||doc.items.some(x=>!x.series.trim()||!x.itemCode.trim()||!x.qty.trim()||!x.unit.trim()||!x.packageQty.trim()||!x.packageType.trim())){setError('Lengkapi seluruh data wajib pada setiap barang.');return}setBusy(true);try{await saveDoc(doc);await refresh();setToast('Draft berhasil disimpan di browser ini.');setError('')}catch(e){setError('Gagal menyimpan draft: '+e.message)}finally{setBusy(false)}};
@@ -97,7 +156,7 @@ function RedLane(){
    <section className="rl-card"><div className="rl-section-title"><div><small>01 · INFORMASI DOKUMEN</small><h2>Identitas dokumen pabean</h2><p>Masukkan data sesuai dokumen yang dipilih untuk pemeriksaan jalur merah.</p></div></div>
     <div className="rl-fields"><label>Kode Jenis Dokumen <input value={doc.documentCode} onChange={e=>setField('documentCode',e.target.value)} placeholder="Contoh: BC 2.7"/></label><label>Nomor Daftar <input value={doc.registerNumber} onChange={e=>setField('registerNumber',e.target.value)} placeholder="Contoh: 001234"/></label><label>Tanggal Daftar <input type="date" value={doc.documentDate} onChange={e=>setField('documentDate',e.target.value)}/></label></div>
    </section>
-   <section className="rl-card"><div className="rl-section-title"><div><small>02 · DETAIL BARANG</small><h2>Daftar barang yang diperiksa</h2><p>Nomor seri diisi manual. Setiap barang memiliki kelompok foto masing-masing.</p></div><button className="rl-button primary" onClick={addItem}>＋ Tambah Barang</button></div>
+   <section className="rl-card"><div className="rl-section-title"><div><small>02 · DETAIL BARANG</small><h2>Daftar barang yang diperiksa</h2><p>Isi manual atau impor banyak barang sekaligus menggunakan template Excel.</p></div><div className="rl-import-actions"><button className="rl-button secondary" type="button" onClick={downloadExcelTemplate}>↓ Download Template Excel</button><label className="rl-button secondary rl-import-label">{importing?'Membaca Excel…':'↑ Import Excel'}<input type="file" accept=".xlsx,.xls" disabled={importing||busy} onChange={e=>{importExcel(e.target.files?.[0]);e.target.value=''}}/></label><button className="rl-button primary" onClick={addItem}>＋ Tambah Barang</button></div></div>
     <div className="rl-items">{doc.items.map((item,index)=><article className="rl-item" key={item.id}><div className="rl-item-head"><div><span className="rl-item-number">BARANG {index+1}</span><h3>{item.itemCode||'Item baru'}</h3></div><button className="rl-icon-button danger" title="Hapus barang" onClick={()=>removeItem(item.id)}>×</button></div>
      <div className="rl-fields item-fields"><label>Nomor Seri Barang <input value={item.series} onChange={e=>updateItem(item.id,'series',e.target.value)} placeholder="Contoh: 1 atau A-01"/></label><label>Kode Item <input value={item.itemCode} onChange={e=>updateItem(item.id,'itemCode',e.target.value)} placeholder="Contoh: PSO123"/></label><label>Quantity <input type="number" min="0" step="any" value={item.qty} onChange={e=>updateItem(item.id,'qty',e.target.value)} placeholder="5"/></label><label>Satuan <input value={item.unit} onChange={e=>updateItem(item.id,'unit',e.target.value)} placeholder="Pairs"/></label><label>Jumlah Kemasan <input type="number" min="0" step="any" value={item.packageQty} onChange={e=>updateItem(item.id,'packageQty',e.target.value)} placeholder="1"/></label><label>Jenis Kemasan <input value={item.packageType} onChange={e=>updateItem(item.id,'packageType',e.target.value)} placeholder="BG"/></label></div>
      <div className="rl-photo-head"><div><b>Foto fisik barang</b><small>{item.photos.length} foto terlampir</small></div><label className="rl-upload">＋ Upload Foto<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple onChange={e=>{addPhotos(item.id,e.target.files);e.target.value=''}}/></label></div>
