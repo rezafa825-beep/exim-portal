@@ -118,9 +118,9 @@ export function parsePackingList(fileData, mapping, rowRule, sheetName) {
     const nw = cNw !== null ? toNumber(row[cNw]) : null;
     const itemCode = cCode !== null ? cleanCode(row[cCode]) : '';
 
-    // Baris barang wajib memiliki nama dan kuantitas numerik (termasuk nilai 0).
-    // Ini mencegah baris catatan/lanjutan yang kebetulan berisi Item Code ikut menjadi item tambahan.
-    if (qty === null) continue;
+    // Abaikan baris kosong/catatan, tetapi pertahankan baris yang punya identitas barang
+    // meskipun quantity kosong agar kekurangan data tetap terlihat pada hasil validasi.
+    if (!itemCode && qty === null && gw === null && nw === null) continue;
 
     items.push({
       sequence: items.length + 1,
