@@ -46,7 +46,7 @@ test('Packing List parser reads multi-row header, preserves duplicate codes and 
 
   const parsed = parsePackingList(fileData, mapping, { aggregation_labels: 'TOTAL;SUBTOTAL;GRAND TOTAL' }, 'Table 1');
   assert.equal(parsed.packing_list_no, 'CPMI-2026-01607');
-  assert.equal(parsed.items.length, 4);
+  assert.equal(parsed.items.length, 4, JSON.stringify(parsed));
   assert.deepEqual(parsed.items.slice(0, 3).map(x => x.item_code), ['IU7406-003', 'IU7406-003', '644476-186']);
   assert.deepEqual(parsed.items.slice(0, 3).map(x => x.quantity), [240, 960, 740]);
   assert.equal(parsed.items[3].quantity, null);
