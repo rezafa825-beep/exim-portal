@@ -92,7 +92,8 @@ export function crosscheck(invoice,pl,draft,sj=null,options={}){
     // Item Name dinilai hanya dari Invoice vs Draft. Packing List tetap ditampilkan sebagai referensi, bukan penentu status nama.
     const hasPrimaryName=!!na||!!nc;
     const nm=!!na&&!!nc&&na===nc;
-    const qm=eq(a.quantity,c.quantity)&&((b.quantity===null||b.quantity===undefined||b.quantity==='')||eq(b.quantity,c.quantity));
+    // Quantity pada ketiga dokumen wajib tersedia dan sama; nilai kosong di PL tidak boleh dianggap cocok.
+    const qm=eq(a.quantity,c.quantity)&&eq(b.quantity,c.quantity);
     const invoiceCurrency=a.price?.currency||invoice.total_cif_currency||'USD';
     const ap=pickPrice(a,invoiceCurrency),cp=pickPrice(c,invoiceCurrency);
     const pm=money(ap,cp);
