@@ -179,38 +179,53 @@ export function extractParties(rows) {
   let sender = '';
   for (const row of rows.slice(0, 8)) {
     for (const cell of row) {
-      // Ambil baris pertama dari teks asli (bukan cleanText) agar alamat/telepon di baris berikutnya dalam sel yang sama tidak ikut terbaca.
       const v = String(cell ?? '').split(/\r?\n/).map(cleanText).find(Boolean) || '';
       if (/^(PT\.?|CV\.?|UD\s)/i.test(v)) { sender = v; break; }
     }
     if (sender) break;
   }
+
   let receiver = '';
   const labels = ['CONSIGNEE', 'SHIP TO'];
   outer: for (let r = 0; r < Math.min(rows.length, 20); r++) {
     for (let c = 0; c < (rows[r] || []).length; c++) {
       const v = cleanText(rows[r][c]).toUpperCase();
-      if (labels.some(label => v.startsWith(label) && !v.startsWith(`${label} ADDRESS`))) {
-        // Ambil dari teks asli (bukan cleanText) agar baris baru dalam satu sel tetap terbaca sebagai baris terpisah.
-        const lines = String(rows[r][c] ?? '').split(/\r?\n/).map(cleanText).filter(Boolean);
-        const after = (lines[0] || '').replace(/^(CONSIGNEE|SHIP TO)\s*[:#-]?\s*/i, '').trim();
-        if (after) receiver = after;
-        // Nama di baris berikutnya dalam sel yang sama (label di baris pertama, nama di baris kedua).
-        if (!receiver && lines[1]) receiver = lines[1];
-        if (!receiver) {
-          for (let cc = c + 1; cc < Math.min((rows[r] || []).length, c + 4); cc++) {
-            if (cleanText(rows[r][cc])) { receiver = cleanText(rows[r][cc]).split('\n')[0]; break; }
+      if (!labels.some(label => v.startsWith(label) && !v.startsWith(label + ' ADDRESS'))) continue;
+
+      const lines = String(rows[r][c] ?? '').split(/\r?\n/).map(cleanText).filter(Boolean);
+      const inline = (lines[0] || '').replace(/^(CONSIGNEE|SHIP TO)\s*[:#-]?\s*/i, '').trim();
+      if (inline) { receiver = inline; break outer; }
+      if (lines[1]) { receiver = lines[1]; break outer; }
+
+      // Beberapa format Invoice meletakkan nama consignee pada kolom lain
+      // di baris berikutnya, bukan pada kolom yang sama dengan label.
+      const nearby = [];
+      for (let rr = r; rr <= Math.min(rows.length - 1, r + 2); rr++) {
+        for (const cell of (rows[rr] || [])) {
+          for (const line of String(cell ?? '').split(/\r?\n/).map(cleanText).filter(Boolean)) {
+            const upper = line.toUpperCase();
+            if (/^(CONSIGNEE|SHIP TO|INVOICE NO|PACKING LIST NO|DATE\s*:|DUE DATE|PO\s*NO|DESTINATION|PAYMENT TERM|NOTIFY PARTY)\b/i.test(upper)) continue;
+            nearby.push(line);
           }
         }
-        // Label berdiri sendiri (mis. sel gabungan), nama ada di baris bawahnya pada kolom yang sama.
-        if (!receiver) {
-          for (let rr = r + 1; rr <= Math.min(rows.length - 1, r + 2); rr++) {
-            const below = String((rows[rr] || [])[c] ?? '').split(/\r?\n/).map(cleanText).filter(Boolean)[0];
-            if (below) { receiver = below; break; }
-          }
-        }
-        if (receiver) break outer;
       }
+      const legalEntity = nearby.find(line => /^(PT\.?|CV\.?|UD\s)/i.test(line));
+      if (legalEntity) { receiver = legalEntity; break outer; }
+
+      // Fallback untuk dokumen yang tidak menuliskan awalan badan usaha.
+      for (let cc = c + 1; cc < (rows[r] || []).length; cc++) {
+        const candidate = cleanText(rows[r][cc]).split('\n')[0];
+        if (candidate && !/^(INVOICE NO|PACKING LIST NO|DATE|DUE DATE|PO\s*NO|DESTINATION|PAYMENT TERM)/i.test(candidate)) {
+          receiver = candidate; break;
+        }
+      }
+      if (!receiver) {
+        for (let rr = r + 1; rr <= Math.min(rows.length - 1, r + 2); rr++) {
+          const below = String((rows[rr] || [])[c] ?? '').split(/\r?\n/).map(cleanText).find(Boolean);
+          if (below) { receiver = below; break; }
+        }
+      }
+      if (receiver) break outer;
     }
   }
   return { company_sender: sender, company_receiver: receiver };
