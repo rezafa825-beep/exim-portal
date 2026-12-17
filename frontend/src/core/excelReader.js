@@ -50,21 +50,48 @@ export function toNumber(value) {
 
 export function findHeaderWithContinuation(rows, required = [], maxRows = 40, continuationRows = 2) {
   const wanted = required.map(x => cleanText(x).toUpperCase()).filter(Boolean);
+  const headerTokens = new Set([
+    ...wanted,
+    'NO', 'NO.', 'ITEM NAME', 'ITEM CODE', 'MATERIAL CODE', 'STYLE', 'SKU',
+    'QTY', 'QUANTITY', 'TOTAL QTY', 'TOTAL QTY (PAIRS)',
+    'GW', 'GROSS WT', 'GROSS WEIGHT', 'NW', 'NET WT', 'NET WEIGHT',
+    'WEIGHT', 'KEMASAN', 'PACKAGE', 'PACKAGE TYPE', 'SIZE', 'SIZES'
+  ]);
+  const isNumeric = value => /^-?\d+(?:[.,]\d+)?$/.test(cleanText(value));
   let best = { score: 0, row: -1, headers: {} };
+
   for (let r = 0; r < Math.min(rows.length, maxRows); r++) {
     const headers = {};
-    for (let rr = r; rr <= Math.min(rows.length - 1, r + continuationRows); rr++) {
-      (rows[rr] || []).forEach((v, c) => {
-        const h = cleanText(v).toUpperCase();
-        if (h && headers[h] === undefined) headers[h] = c;
+    const addRow = (row, target) => {
+      (row || []).forEach((value, col) => {
+        const key = cleanText(value).toUpperCase();
+        if (key && target[key] === undefined) target[key] = col;
       });
+    };
+
+    addRow(rows[r], headers);
+    const directHits = wanted.filter(key => headers[key] !== undefined).length;
+
+    // Gabungkan hanya baris lanjutan yang jelas berisi label header.
+    // Jangan memasukkan baris data pertama ke dalam daftar header.
+    for (let offset = 1; offset <= continuationRows && r + offset < rows.length; offset++) {
+      const row = rows[r + offset] || [];
+      const values = row.map(v => cleanText(v).toUpperCase()).filter(Boolean);
+      const markers = values.filter(v => headerTokens.has(v)).length;
+      const textValues = values.filter(v => !isNumeric(v));
+      const looksLikeContinuation = markers > 0 && markers >= Math.min(2, textValues.length);
+      if (looksLikeContinuation) addRow(row, headers);
     }
-    const score = wanted.filter(h => h in headers).length;
+
+    const mergedHits = wanted.filter(key => headers[key] !== undefined).length;
+    // Prioritaskan baris yang benar-benar memuat label utama; kandidat satu baris di atas
+    // tabel tidak boleh menang hanya karena jendela continuation mencakup header tabel.
+    const score = mergedHits * 10 + directHits;
     if (score > best.score) best = { score, row: r, headers };
   }
+
   return best.row >= 0 ? best : null;
 }
-
 export function findHeader(rows, required = [], maxRows = 40) {
   const wanted = required.map(x => cleanText(x).toUpperCase()).filter(Boolean);
   let best = { score: 0, row: -1, headers: {} };

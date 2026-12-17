@@ -63,39 +63,124 @@ export function parseInvoice(fileData, mapping, sheetName, currencyPreference = 
 }
 
 export function parsePackingList(fileData, mapping, rowRule, sheetName) {
-  const required = Object.values(mapping||{}).map(v=>v.primary).concat(['ITEM NAME','QTY','GW','NW','KEMASAN']);
-  const candidates=fileData.sheets.map(sheet=>{const h=findHeaderWithContinuation(sheet.rows,required,40,2);const bonus=h?['KEMASAN','GW','NW','ITEM NAME','QTY'].filter(x=>h.headers[x]!==undefined).length*5:0;return {sheet,h,score:(h?.score||0)+bonus};}).sort((a,b)=>b.score-a.score);
-  const chosen=sheetName?{sheet:getSheet(fileData,sheetName),h:findHeaderWithContinuation(getSheet(fileData,sheetName)?.rows||[],required,40,2)}:candidates[0];
-  if(!chosen?.sheet||!chosen?.h) throw new Error('Header Packing List tidak ditemukan.');
-  const {sheet,h}=chosen, headers={...h.headers};
-  // Beberapa format PL menempatkan sub-header GW/NW dan label jenis kemasan pada bagian bawah tabel.
-  // Ambil posisi header semantik tersebut dari seluruh sheet tanpa mengubah kolom barang lainnya.
-  for(const row of sheet.rows){(row||[]).forEach((value,col)=>{const key=cleanText(value).toUpperCase();if(['GW','GROSS WT','GROSS WEIGHT','NW','NET WT','NET WEIGHT'].includes(key)&&headers[key]===undefined)headers[key]=col;});}
-  const cCode=resolveColumn(headers,mapping,'ITEM_CODE'),cName=resolveColumn(headers,mapping,'ITEM_NAME'),cQty=resolveColumn(headers,mapping,'QUANTITY'),cGw=resolveColumn(headers,mapping,'GROSS_WEIGHT'),cNw=resolveColumn(headers,mapping,'NET_WEIGHT'),cPkg=resolveColumn(headers,mapping,'PACKAGE'),cPl=resolveColumn(headers,mapping,'PACKING_LIST_NO');
-  const items=[];let totalGw=0,totalNw=0,plno='',pkgType='',pkgQty=0;const labels=rowRule?.aggregation_labels||'TOTAL;SUBTOTAL;GRAND TOTAL';
-  for(let r=h.row+1;r<sheet.rows.length;r++) {
-    const row=sheet.rows[r]||[], name=cleanText(cName!==null?row[cName]:'');
-    if(!name||rowIsAggregation(name,labels)||isHeaderLikeRow(row,headers))continue;
-    const qty=toNumber(cQty!==null?row[cQty]:null),gw=toNumber(cGw!==null?row[cGw]:null),nw=toNumber(cNw!==null?row[cNw]:null),itemCode=cleanCode(cCode!==null?row[cCode]:'');
-    if(!itemCode&&qty===null&&gw===null&&nw===null)continue;
-    items.push({sequence:items.length+1,item_code:itemCode,item_name:name,quantity:qty,gross_weight:gw,net_weight:nw,package_value:cleanText(cPkg!==null?row[cPkg]:'')});
-    totalGw+=gw||0;totalNw+=nw||0;
-    if(cPl!==null&&cleanText(row[cPl]))plno=cleanText(row[cPl]);
-  }
-  // The package label often appears in the continuation header (e.g. POLYBAG), not in the item rows.
-  if(cPkg!==null){
-    // Jenis kemasan dapat dicantumkan pada sub-header setelah baris TOTAL.
-    for(let rr=h.row+1;rr<sheet.rows.length;rr++){const raw=cleanText((sheet.rows[rr]||[])[cPkg]);if(raw&&toNumber(raw)===null&&!/^(KEMASAN|PACKAGE|TOTAL|GRAND TOTAL)$/i.test(raw)){pkgType=raw;break;}}
-    // Prefer baris TOTAL/GRAND TOTAL yang eksplisit.
-    for(let rr=sheet.rows.length-1;rr>h.row;rr--){const row=sheet.rows[rr]||[];const rowText=row.map(cleanText).join(' ').toUpperCase();if(/GRAND TOTAL/.test(rowText)||row.some(v=>/^TOTAL$/i.test(cleanText(v)))){const q=toNumber(row[cPkg]);if(q!==null){pkgQty=Math.trunc(q);break;}}}
-    if(!pkgQty){for(let rr=h.row+1;rr<sheet.rows.length;rr++){const row=sheet.rows[rr]||[];const name=cleanText(cName!==null?row[cName]:'');if(!name||rowIsAggregation(name,labels)||isHeaderLikeRow(row,headers))continue;const q=toNumber(row[cPkg]);if(q!==null)pkgQty+=Math.trunc(q);}}
-  }
-  // Ambil total GW/NW eksplisit bila PL hanya menyediakan berat pada baris TOTAL.
-  for(let rr=h.row+1;rr<sheet.rows.length;rr++){const row=sheet.rows[rr]||[];if(row.some(v=>/^TOTAL$/i.test(cleanText(v)))){const gw=toNumber(cGw!==null?row[cGw]:null),nw=toNumber(cNw!==null?row[cNw]:null);if(gw!==null)totalGw=gw;if(nw!==null)totalNw=nw;break;}}
-  if(!plno)plno=findInlineValue(sheet.rows,['PACKING LIST NO','PL NO','INVOICE NO']);
-  return {document_type:'packing_list',packing_list_no:plno,packing_list_date:findInlineDate(sheet.rows),items,total_gw:totalGw,total_nw:totalNw,package_type:pkgType,package_quantity:pkgQty,...extractParties(sheet.rows)};
-}
+  // Nomor PL biasanya berada di area metadata, jauh dari header tabel. Jangan ikutkan
+  // field ini saat menentukan baris header agar parser tidak mulai membaca dari baris metadata.
+  const required = Object.entries(mapping || {})
+    .filter(([field]) => field !== 'PACKING_LIST_NO')
+    .map(([, value]) => value.primary)
+    .filter(Boolean)
+    .concat(['ITEM NAME', 'QTY', 'TOTAL QTY', 'GW', 'NW', 'KEMASAN']);
+  const candidates = fileData.sheets.map(sheet => {
+    const h = findHeaderWithContinuation(sheet.rows, required, 40, 2);
+    const bonus = h ? ['ITEM NAME', 'GW', 'NW', 'KEMASAN'].filter(x => h.headers[x] !== undefined).length * 5 : 0;
+    return { sheet, h, score: (h?.score || 0) + bonus };
+  }).sort((a, b) => b.score - a.score);
+  const selectedSheet = sheetName ? getSheet(fileData, sheetName) : candidates[0]?.sheet;
+  const h = sheetName
+    ? findHeaderWithContinuation(selectedSheet?.rows || [], required, 40, 2)
+    : candidates[0]?.h;
+  if (!selectedSheet || !h) throw new Error('Header Packing List tidak ditemukan.');
 
+  const sheet = selectedSheet;
+  // findHeaderWithContinuation hanya mengembalikan label dari baris header/sub-header
+  // yang terdeteksi. Jangan menambahkan nilai dari baris data ke daftar header.
+  const headers = { ...h.headers };
+
+  const cCode = resolveColumn(headers, mapping, 'ITEM_CODE');
+  const cName = resolveColumn(headers, mapping, 'ITEM_NAME');
+  const cQty = resolveColumn(headers, mapping, 'QUANTITY');
+  const cGw = resolveColumn(headers, mapping, 'GROSS_WEIGHT');
+  const cNw = resolveColumn(headers, mapping, 'NET_WEIGHT');
+  const cPkg = resolveColumn(headers, mapping, 'PACKAGE');
+  const cPl = resolveColumn(headers, mapping, 'PACKING_LIST_NO');
+  if (cName === null || cQty === null) {
+    throw new Error('Kolom ITEM NAME atau TOTAL QTY Packing List tidak ditemukan pada header tabel.');
+  }
+
+  const items = [];
+  let totalGw = 0, totalNw = 0, plno = '', pkgType = '', pkgQty = 0;
+  const labels = rowRule?.aggregation_labels || 'TOTAL;SUBTOTAL;GRAND TOTAL';
+  const isTotalRow = row => (row || []).some(v => /^(TOTAL|SUBTOTAL|GRAND TOTAL)$/i.test(cleanText(v)));
+
+  for (let r = h.row + 1; r < sheet.rows.length; r++) {
+    const row = sheet.rows[r] || [];
+    const name = cleanText(row[cName]);
+    if (!name || rowIsAggregation(name, labels) || isHeaderLikeRow(row, headers)) continue;
+
+    const qty = toNumber(row[cQty]);
+    const gw = cGw !== null ? toNumber(row[cGw]) : null;
+    const nw = cNw !== null ? toNumber(row[cNw]) : null;
+    const itemCode = cCode !== null ? cleanCode(row[cCode]) : '';
+
+    // Abaikan baris kosong/catatan, tetapi pertahankan baris yang punya identitas barang
+    // meskipun quantity kosong agar kekurangan data tetap terlihat pada hasil validasi.
+    if (!itemCode && qty === null && gw === null && nw === null) continue;
+
+    items.push({
+      sequence: items.length + 1,
+      item_code: itemCode,
+      item_name: name,
+      quantity: qty,
+      gross_weight: gw,
+      net_weight: nw,
+      package_value: cleanText(cPkg !== null ? row[cPkg] : ''),
+      source_row: r + 1
+    });
+    if (gw !== null) totalGw += gw;
+    if (nw !== null) totalNw += nw;
+    if (cPl !== null && cleanText(row[cPl])) plno = cleanText(row[cPl]);
+  }
+
+  if (cPkg !== null) {
+    // Label jenis kemasan dapat berada pada sub-header di bawah header utama.
+    for (let rr = h.row + 1; rr <= Math.min(sheet.rows.length - 1, h.row + 2); rr++) {
+      const raw = cleanText((sheet.rows[rr] || [])[cPkg]);
+      if (raw && toNumber(raw) === null && !/^(KEMASAN|PACKAGE|TOTAL|GRAND TOTAL)$/i.test(raw)) {
+        pkgType = raw;
+        break;
+      }
+    }
+    // Utamakan total kemasan eksplisit. Jika tidak ada, jumlahkan nilai kemasan hanya pada baris item valid.
+    for (let rr = sheet.rows.length - 1; rr > h.row; rr--) {
+      const row = sheet.rows[rr] || [];
+      if (isTotalRow(row)) {
+        const q = toNumber(row[cPkg]);
+        if (q !== null) { pkgQty = Math.trunc(q); break; }
+      }
+    }
+    if (!pkgQty) {
+      for (const item of items) {
+        const row = sheet.rows[item.source_row - 1] || [];
+        const q = toNumber(row[cPkg]);
+        if (q !== null) pkgQty += Math.trunc(q);
+      }
+    }
+  }
+
+  // Jika tabel menyediakan baris TOTAL, gunakan berat total eksplisit agar tidak menggandakan subtotal.
+  for (let rr = h.row + 1; rr < sheet.rows.length; rr++) {
+    const row = sheet.rows[rr] || [];
+    if (!isTotalRow(row)) continue;
+    const gw = cGw !== null ? toNumber(row[cGw]) : null;
+    const nw = cNw !== null ? toNumber(row[cNw]) : null;
+    if (gw !== null) totalGw = gw;
+    if (nw !== null) totalNw = nw;
+    break;
+  }
+
+  if (!plno) plno = findInlineValue(sheet.rows, ['PACKING LIST NO', 'PL NO', 'INVOICE NO']);
+  return {
+    document_type: 'packing_list',
+    packing_list_no: plno,
+    packing_list_date: findInlineDate(sheet.rows),
+    items: items.map(({ source_row, ...item }) => item),
+    total_gw: totalGw,
+    total_nw: totalNw,
+    package_type: pkgType,
+    package_quantity: pkgQty,
+    ...extractParties(sheet.rows)
+  };
+}
 export function parseSuratJalan(fileData, mapping = {}, sheetName) {
   const candidates = fileData.sheets.map(sheet => {
     const h = findHeader(sheet.rows, Object.values(mapping || {}).map(v => v.primary).concat(['ITEM NAME','QTY','KEMASAN']));
