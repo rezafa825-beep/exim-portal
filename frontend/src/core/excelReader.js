@@ -57,7 +57,7 @@ export function findHeaderWithContinuation(rows, required = [], maxRows = 40, co
     'GW', 'GROSS WT', 'GROSS WEIGHT', 'NW', 'NET WT', 'NET WEIGHT',
     'WEIGHT', 'KEMASAN', 'PACKAGE', 'PACKAGE TYPE', 'SIZE', 'SIZES'
   ]);
-  const isNumeric = value => /^-?\\d+(?:[.,]\\d+)?$/.test(cleanText(value));
+  const isNumeric = value => /^-?\d+(?:[.,]\d+)?$/.test(cleanText(value));
   let best = { score: 0, row: -1, headers: {} };
 
   for (let r = 0; r < Math.min(rows.length, maxRows); r++) {
