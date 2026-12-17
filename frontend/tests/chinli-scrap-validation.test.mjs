@@ -119,5 +119,5 @@ test('Chinli Technology SCRAP workbook: Invoice, PL and Draft cross-check correc
   assert.equal(result.items[0].gw_status, 'MATCH');
   assert.equal(result.items[0].nw_status, 'MATCH');
   assert.equal(result.checks.package, 'MATCH');
-  assert.equal(result.overall_status, 'MATCH');
+  assert.equal(result.overall_status, 'MATCH', JSON.stringify({checks:result.checks,mismatches:result.mismatches,notes:result.notes,invoice,packingList,draft}));
 });
