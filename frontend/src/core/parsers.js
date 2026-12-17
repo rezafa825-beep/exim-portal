@@ -100,7 +100,7 @@ export function parsePackingList(fileData, mapping, rowRule, sheetName) {
   const items = [];
   let totalGw = 0, totalNw = 0, plno = '', pkgType = '', pkgQty = 0;
   const labels = rowRule?.aggregation_labels || 'TOTAL;SUBTOTAL;GRAND TOTAL';
-  const isTotalRow = row => (row || []).some(v => /^(TOTAL|SUBTOTAL|GRAND TOTAL)\\b/i.test(cleanText(v)));
+  const isTotalRow = row => (row || []).some(v => /^(TOTAL|SUBTOTAL|GRAND TOTAL)\b/i.test(cleanText(v)));
 
   for (let r = h.row + 1; r < sheet.rows.length; r++) {
     const row = sheet.rows[r] || [];
