@@ -63,7 +63,12 @@ export function parseInvoice(fileData, mapping, sheetName, currencyPreference = 
 }
 
 export function parsePackingList(fileData, mapping, rowRule, sheetName) {
-  const required = Object.values(mapping || {}).map(v => v.primary).filter(Boolean)
+  // Nomor PL biasanya berada di area metadata, jauh dari header tabel. Jangan ikutkan
+  // field ini saat menentukan baris header agar parser tidak mulai membaca dari baris metadata.
+  const required = Object.entries(mapping || {})
+    .filter(([field]) => field !== 'PACKING_LIST_NO')
+    .map(([, value]) => value.primary)
+    .filter(Boolean)
     .concat(['ITEM NAME', 'QTY', 'TOTAL QTY', 'GW', 'NW', 'KEMASAN']);
   const candidates = fileData.sheets.map(sheet => {
     const h = findHeaderWithContinuation(sheet.rows, required, 40, 2);
