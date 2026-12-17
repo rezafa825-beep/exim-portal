@@ -28,7 +28,7 @@ test('Packing List parser reads multi-row header, preserves duplicate codes and 
         ['', '', '', '', '', '', '', '', '', 'GW', 'NW'],
         [1, 'MODEL-A', 'PO-1', 'B1', 'LOT-01', 'IU7406-003', 'LINING KNIT MATTE MICRO', 240, 2, 1.25, 1.10],
         [2, 'MODEL-A', 'PO-1', 'B2', 'LOT-02', 'IU7406-003', 'LINING KNIT MATTE MICRO', 960, 4, 2.50, 2.20],
-        [3, 'MODEL-B', 'PO-2', 'B1', 'LOT-03', '644476-\\n186', 'LINING KNIT BRUSHED', 740, 3, 1.80, 1.60],
+        [3, 'MODEL-B', 'PO-2', 'B1', 'LOT-03', '644476-\n186', 'LINING KNIT BRUSHED', 740, 3, 1.80, 1.60],
         ['', '', '', '', '', 'IU7412-003', 'ROW WITHOUT QTY', null, null, null, null],
         ['TOTAL', '', '', '', '', '', '', 1940, 9, 5.55, 4.90]
       ]
