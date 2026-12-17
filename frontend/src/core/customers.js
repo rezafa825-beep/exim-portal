@@ -5,6 +5,11 @@ const aliases={INVOICE_NUMBER:['INVOICE NO','INVOICE NUMBER','INVOICE'],ITEM_COD
 const make=(name,invoice,pl)=>({id:name,status:'ACTIVE',customer_name:name,mappings:{invoice:Object.fromEntries(Object.entries(invoice).map(([k,v])=>[k,{primary:v,alternatives:(aliases[k]||[]).filter(a=>a!==v)}])),packing_list:Object.fromEntries(Object.entries(pl).map(([k,v])=>[k,{primary:v,alternatives:(aliases[k]||[]).filter(a=>a!==v)}]))},row_rule:{item_identifier:'ITEM NAME',aggregation_labels:'TOTAL;SUBTOTAL;GRAND TOTAL',continue_after_aggregation:true}});
 const defaults=[make('PT. SHOETOWN LIGUNG INDONESIA',{INVOICE_NUMBER:'INVOICE NO',ITEM_CODE:'STYLE',ITEM_NAME:'ITEM NAME',QUANTITY:'QTY',AMOUNT:'AMOUNT',SURAT_JALAN:'SURAT'},{PACKING_LIST_NO:'INVOICE NO',ITEM_CODE:'STYLE',ITEM_NAME:'ITEM NAME',QUANTITY:'QTY',GROSS_WEIGHT:'GW',NET_WEIGHT:'NW',PACKAGE:'KEMASAN'}),make('PT. YIH QUAN FOOTWEAR INDONESIA',{INVOICE_NUMBER:'INVOICE NO',ITEM_CODE:'SKU',ITEM_NAME:'ITEM NAME',QUANTITY:'QTY',AMOUNT:'AMOUNT',SURAT_JALAN:'SURAT'},{PACKING_LIST_NO:'INVOICE NO',ITEM_CODE:'SKU',ITEM_NAME:'ITEM NAME',QUANTITY:'TOTAL QTY',GROSS_WEIGHT:'GW',NET_WEIGHT:'NW',PACKAGE:'KEMASAN'}),make('PT. ADONIA FOOTWEAR INDONESIA',{INVOICE_NUMBER:'INVOICE NO',ITEM_CODE:'MATERIAL CODE',ITEM_NAME:'ITEM NAME',QUANTITY:'QTY',AMOUNT:'AMOUNT',SURAT_JALAN:'SURAT JALAN'},{PACKING_LIST_NO:'INVOICE NO',ITEM_CODE:'MATERIAL CODE',ITEM_NAME:'ITEM NAME',QUANTITY:'QTY',GROSS_WEIGHT:'GW',NET_WEIGHT:'NW',PACKAGE:'KEMASAN'}),make('PT. CHINLI PLASTIC TECHNOLOGY INDONESIA',{INVOICE_NUMBER:'INVOICE NO',ITEM_CODE:'MATERIAL CODE CUSTOMER',ITEM_NAME:'ITEM NAME',QUANTITY:'QTY',AMOUNT:'AMOUNT',SURAT_JALAN:'SURAT JALAN'},{PACKING_LIST_NO:'INVOICE NO',ITEM_CODE:'ITEM CODE',ITEM_NAME:'ITEM NAME',QUANTITY:'TOTAL QTY (PAIRS)',GROSS_WEIGHT:'GW',NET_WEIGHT:'NW',PACKAGE:'KEMASAN'})];
 defaults[3].default_currency='USD';
+// Chinli Technology SCRAP: Packing List memakai MATERIAL CODE, TOTAL QTY (KGS)
+// dan TOTAL POLYBAG; pertahankan mapping reguler sambil menambahkan variasi header ini.
+defaults[3].mappings.packing_list.ITEM_CODE.alternatives.unshift('MATERIAL CODE');
+defaults[3].mappings.packing_list.QUANTITY.alternatives.unshift('TOTAL QTY (KGS)', 'QTY KG');
+defaults[3].mappings.packing_list.PACKAGE.alternatives.unshift('TOTAL POLYBAG');
 function readDeleted(){try{return new Set((JSON.parse(localStorage.getItem(DELETED_KEY)||'[]')||[]).map(norm));}catch{return new Set();}}
 export function saveCustomers(rows){localStorage.setItem(KEY,JSON.stringify(rows));}
 export function getCustomers(){
@@ -21,7 +26,17 @@ export function getCustomers(){
         existing.mappings=existing.mappings||{}; existing.mappings[doc]=existing.mappings[doc]||{};
         for(const [field,defaultMap] of Object.entries(d.mappings[doc]||{})){
           const current=existing.mappings[doc][field];
-          if(!current||!String(current.primary||'').trim()) existing.mappings[doc][field]={...defaultMap,...(current||{}),primary:defaultMap.primary};
+          if(!current||!String(current.primary||'').trim()) {
+            existing.mappings[doc][field]={...defaultMap,...(current||{}),primary:defaultMap.primary};
+          } else {
+            // Tambahkan alternatif header dari pembaruan Customer Master tanpa
+            // menimpa primary/alternatif yang sebelumnya sudah dikustomisasi pengguna.
+            existing.mappings[doc][field]={
+              ...defaultMap,
+              ...current,
+              alternatives:[...new Set([...(current.alternatives||[]),...(defaultMap.alternatives||[])])]
+            };
+          }
         }
       }
       if(!existing.row_rule) existing.row_rule=d.row_rule;

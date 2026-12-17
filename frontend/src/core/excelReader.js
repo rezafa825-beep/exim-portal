@@ -149,7 +149,12 @@ export function findInlineValue(rows, labels) {
         const bounded = firstLine.split(/\b(?:DATE|DUE DATE|PO\s*NO\.?|NO\.?\s*KONTRAK|TANGGAL KONTRAK)\s*:/i)[0].trim();
         const token = bounded.match(/[A-Z0-9][A-Z0-9._/-]{3,}/i)?.[0];
         if (token) return token.replace(/[,:;]+$/, '');
-        if (row[i + 1]) return cleanText(row[i + 1]).split(/\r?\n/)[0].trim();
+        // Some templates place the document number two columns after its label, with a blank cell in between.
+        for (let cc = i + 1; cc < Math.min(row.length, i + 4); cc++) {
+          const next = cleanText(row[cc]);
+          if (!next || /^(DATE|DUE DATE|PO\s*NO\.?|DESTINATION|PAYMENT TERM)\s*:/i.test(next)) continue;
+          return next.split(/\r?\n/)[0].trim();
+        }
       }
     }
   }
