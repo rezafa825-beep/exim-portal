@@ -25,7 +25,10 @@ export function cleanCode(value) {
 export function normCompany(value) {
   return cleanText(value).toUpperCase().replace(/^PT\.?\s*/, '').trim();
 }
-export function normCode(value) { return cleanText(value).toUpperCase(); }
+// Kode barang sering memiliki spasi/line break internal akibat format sel Excel,
+// misalnya "IU7412- 003" vs "IU7412-003". Untuk pencocokan kode, hilangkan
+// seluruh whitespace tanpa mengubah tanda baca yang memang bagian dari kode.
+export function normCode(value) { return cleanCode(value).replace(/\s+/g, '').toUpperCase(); }
 // Normalisasi khusus untuk perbandingan nama barang; teks asli tetap disimpan/ditampilkan.
 // cleanText menghapus spasi awal/akhir, merapatkan spasi berulang, dan mengubah newline/tab menjadi spasi.
 // Pada dokumen CPMI, 'Open Cell' dan 'OpenCell' merujuk frasa material yang sama.
