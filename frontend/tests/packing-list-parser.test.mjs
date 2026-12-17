@@ -14,6 +14,7 @@ test('Packing List parser reads multi-row header, preserves duplicate codes and 
   });
   const parsers = await vite.ssrLoadModule('/src/core/parsers.js');
   const crosschecks = await vite.ssrLoadModule('/src/core/crosscheck.js');
+  const reader = await vite.ssrLoadModule('/src/core/excelReader.js');
   parsePackingList = parsers.parsePackingList;
   crosscheck = crosschecks.crosscheck;
 
@@ -44,6 +45,7 @@ test('Packing List parser reads multi-row header, preserves duplicate codes and 
     NET_WEIGHT: { primary: 'NW', alternatives: ['NET WEIGHT'] }
   };
 
+  console.log('HEADER_DEBUG', JSON.stringify(reader.findHeaderWithContinuation(fileData.sheets[0].rows, ['ITEM CODE', 'ITEM NAME', 'TOTAL QTY (PAIRS)', 'GW', 'NW', 'KEMASAN'], 40, 2)));
   const parsed = parsePackingList(fileData, mapping, { aggregation_labels: 'TOTAL;SUBTOTAL;GRAND TOTAL' }, 'Table 1');
   assert.equal(parsed.packing_list_no, 'CPMI-2026-01607');
   assert.equal(parsed.items.length, 4, JSON.stringify(parsed));
