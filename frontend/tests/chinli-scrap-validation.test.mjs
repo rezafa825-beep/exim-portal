@@ -53,7 +53,8 @@ test('Chinli Technology SCRAP workbook: Invoice, PL and Draft cross-check correc
     ['Kec. Ciledug,Kab.Cirebon,Jawa Barat 45188'],
     ['Tel : 0231 8858888'],
     ['INVOICE'],
-    ['CONSIGNEE',null,null,'PT. CHINLI PLASTIC TECHNOLOGY INDONESIA',null,null,null,'INVOICE NO:','CPMI-2026-00486FOC'],
+    ['CONSIGNEE',null,null,null,null,null,null,'INVOICE NO:','CPMI-2026-00486FOC'],
+    [null,null,null,'PT. CHINLI PLASTIC TECHNOLOGY INDONESIA'],
     [null,null,null,'Jl. Millenium Raya Blok L3 No.1A'],
     [null,null,null,'Kec. Panongan, Kab.Tangerang, Banten'],
     ['NOTIFY PARTY'],
@@ -100,6 +101,11 @@ test('Chinli Technology SCRAP workbook: Invoice, PL and Draft cross-check correc
     customerName:customer.customer_name
   });
 
+  assert.equal(invoice.company_sender, 'PT. CHINLI PLASTIC MATERIALS INDONESIA');
+  assert.equal(invoice.company_receiver, 'PT. CHINLI PLASTIC TECHNOLOGY INDONESIA');
+  assert.equal(draft.company_sender, 'CHINLI PLASTIC MATERIALS INDONESIA');
+  assert.equal(draft.company_receiver, 'PT. CHINLI PLASTIC TECHNOLOGY INDONESIA');
+  assert.equal(result.checks.company, 'MATCH');
   assert.equal(invoice.invoice_no, 'CPMI-2026-00486FOC');
   assert.equal(invoice.surat_jalan, 'CM-2026-02240');
   assert.equal(packingList.packing_list_no, 'CPMI-2026-00486FOC');
