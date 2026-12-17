@@ -15,7 +15,7 @@ test('CPMI regression: IU7412- 003 matches IU7412-003 across Invoice, PL and Dra
   const checker = await vite.ssrLoadModule('/src/core/crosscheck.js');
 
   assert.equal(reader.normCode('IU7412- 003'), reader.normCode('IU7412-003'));
-  assert.equal(reader.normCode('644476-\\n186'), reader.normCode('644476-186'));
+  assert.equal(reader.normCode('644476-\n186'), reader.normCode('644476-186'));
 
   // Item codes and quantities transcribed from the three supplied CPMI workbooks.
   const rows = [
