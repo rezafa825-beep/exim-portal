@@ -152,7 +152,7 @@ export function findInlineValue(rows, labels) {
         // Some templates place the document number two columns after its label, with a blank cell in between.
         for (let cc = i + 1; cc < Math.min(row.length, i + 4); cc++) {
           const next = cleanText(row[cc]);
-          if (!next || /^(DATE|DUE DATE|PO\s*NO\\.?|DESTINATION|PAYMENT TERM)\s*:/i.test(next)) continue;
+          if (!next || /^(DATE|DUE DATE|PO\s*NO\.?|DESTINATION|PAYMENT TERM)\s*:/i.test(next)) continue;
           return next.split(/\r?\n/)[0].trim();
         }
       }
