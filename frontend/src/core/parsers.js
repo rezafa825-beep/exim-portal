@@ -82,15 +82,9 @@ export function parsePackingList(fileData, mapping, rowRule, sheetName) {
   if (!selectedSheet || !h) throw new Error('Header Packing List tidak ditemukan.');
 
   const sheet = selectedSheet;
+  // findHeaderWithContinuation hanya mengembalikan label dari baris header/sub-header
+  // yang terdeteksi. Jangan menambahkan nilai dari baris data ke daftar header.
   const headers = { ...h.headers };
-  // Header semantik hanya boleh diambil dari baris header dan dua baris turunannya.
-  // Jangan mencari GW/NW ke seluruh sheet: label di catatan/total dapat menunjuk kolom yang salah.
-  for (let rr = h.row; rr <= Math.min(sheet.rows.length - 1, h.row + 2); rr++) {
-    (sheet.rows[rr] || []).forEach((value, col) => {
-      const key = cleanText(value).toUpperCase();
-      if (key && headers[key] === undefined) headers[key] = col;
-    });
-  }
 
   const cCode = resolveColumn(headers, mapping, 'ITEM_CODE');
   const cName = resolveColumn(headers, mapping, 'ITEM_NAME');
