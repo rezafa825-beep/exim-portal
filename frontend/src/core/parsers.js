@@ -100,7 +100,7 @@ export function parsePackingList(fileData, mapping, rowRule, sheetName) {
   const items = [];
   let totalGw = 0, totalNw = 0, plno = '', pkgType = '', pkgQty = 0;
   const labels = rowRule?.aggregation_labels || 'TOTAL;SUBTOTAL;GRAND TOTAL';
-  const isTotalRow = row => (row || []).some(v => /^(TOTAL|SUBTOTAL|GRAND TOTAL)$/i.test(cleanText(v)));
+  const isTotalRow = row => (row || []).some(v => /^(TOTAL|SUBTOTAL|GRAND TOTAL)\\b/i.test(cleanText(v)));
 
   for (let r = h.row + 1; r < sheet.rows.length; r++) {
     const row = sheet.rows[r] || [];
@@ -111,6 +111,9 @@ export function parsePackingList(fileData, mapping, rowRule, sheetName) {
     const gw = cGw !== null ? toNumber(row[cGw]) : null;
     const nw = cNw !== null ? toNumber(row[cNw]) : null;
     const itemCode = cCode !== null ? cleanCode(row[cCode]) : '';
+    // Format SCRAP dapat memiliki baris ringkasan berlabel TOTAL QUANTITY, bukan hanya TOTAL.
+    // Baris ringkasan tetap dipakai untuk total GW/NW di bawah, tetapi bukan item barang.
+    if (isTotalRow(row)) continue;
 
     // Abaikan baris kosong/catatan, tetapi pertahankan baris yang punya identitas barang
     // meskipun quantity kosong agar kekurangan data tetap terlihat pada hasil validasi.
