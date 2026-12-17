@@ -67,9 +67,9 @@ export function parsePackingList(fileData, mapping, rowRule, sheetName) {
   // field ini saat menentukan baris header agar parser tidak mulai membaca dari baris metadata.
   const required = Object.entries(mapping || {})
     .filter(([field]) => field !== 'PACKING_LIST_NO')
-    .map(([, value]) => value.primary)
+    .flatMap(([, value]) => [value.primary, ...(value.alternatives || [])])
     .filter(Boolean)
-    .concat(['ITEM NAME', 'QTY', 'TOTAL QTY', 'GW', 'NW', 'KEMASAN']);
+    .concat(['ITEM NAME', 'QTY', 'TOTAL QTY', 'GW', 'NW', 'KEMASAN', 'TOTAL POLYBAG']);
   const candidates = fileData.sheets.map(sheet => {
     const h = findHeaderWithContinuation(sheet.rows, required, 40, 2);
     const bonus = h ? ['ITEM NAME', 'GW', 'NW', 'KEMASAN'].filter(x => h.headers[x] !== undefined).length * 5 : 0;
@@ -132,10 +132,12 @@ export function parsePackingList(fileData, mapping, rowRule, sheetName) {
   }
 
   if (cPkg !== null) {
-    // Label jenis kemasan dapat berada pada sub-header di bawah header utama.
-    for (let rr = h.row + 1; rr <= Math.min(sheet.rows.length - 1, h.row + 2); rr++) {
+    // Pada format SCRAP Chinli Technology, jumlah kemasan berada di kolom TOTAL POLYBAG,
+    // sedangkan jenisnya ("POLYBAG") ditulis pada baris ringkasan di kolom yang sama.
+    // Karena itu, cari label kemasan di seluruh kolom tersebut, bukan hanya dua baris header.
+    for (let rr = h.row + 1; rr < sheet.rows.length; rr++) {
       const raw = cleanText((sheet.rows[rr] || [])[cPkg]);
-      if (raw && toNumber(raw) === null && !/^(KEMASAN|PACKAGE|TOTAL|GRAND TOTAL)$/i.test(raw)) {
+      if (raw && toNumber(raw) === null && !/^(KEMASAN|PACKAGE|TOTAL|TOTAL POLYBAG|GRAND TOTAL|GW|NW)$/i.test(raw)) {
         pkgType = raw;
         break;
       }
