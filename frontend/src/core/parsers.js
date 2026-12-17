@@ -18,17 +18,32 @@ export function parseInvoice(fileData, mapping, sheetName, currencyPreference = 
   if (!selectedSheet || !h) throw new Error('Header Invoice tidak ditemukan.');
   const sheet=selectedSheet, headers=h.headers;
   const cCode=resolveColumn(headers,mapping,'ITEM_CODE'), cName=resolveColumn(headers,mapping,'ITEM_NAME'), cSku=headers['SKU'] ?? headers['PRODUCT SKU'] ?? null, cQty=resolveColumn(headers,mapping,'QUANTITY');
-  const cAmtUsd=headers['AMOUNT'] ?? headers['AMOUNT (USD)'] ?? headers['USD AMOUNT'] ?? null;
-  const cAmtIdr=headers['AMOUNT (IDR)'] ?? headers['IDR AMOUNT'] ?? headers['AMOUNT RUPIAH'] ?? null;
+  let cAmtUsd=headers['AMOUNT'] ?? headers['AMOUNT (USD)'] ?? headers['USD AMOUNT'] ?? null;
+  let cAmtIdr=headers['AMOUNT (IDR)'] ?? headers['IDR AMOUNT'] ?? headers['AMOUNT RUPIAH'] ?? null;
+  // Template SCF Chinli Technology memiliki dua kolom berjudul AMOUNT:
+  // AMOUNT pertama (bagian kiri tabel) adalah USD, sedangkan AMOUNT terakhir
+  // (setelah KURS dan UNIT PRICE) adalah IDR. findHeader menyimpan label duplikat
+  // pada posisi terakhir, sehingga posisi keduanya perlu dipertahankan dari baris header asli.
+  const amountColumns=(sheet.rows[h.row]||[])
+    .map((value,index)=>({name:cleanText(value).toUpperCase(),index}))
+    .filter(x=>x.name==='AMOUNT');
+  const hasDualAmountColumns=amountColumns.length>1;
+  if(hasDualAmountColumns){
+    cAmtUsd=amountColumns[0].index;
+    cAmtIdr=amountColumns[amountColumns.length-1].index;
+  }
   const mappedAmt=resolveColumn(headers,mapping,'AMOUNT');
-  let chosenCurrency='USD', cAmt=mappedAmt;
   const preference=String(currencyPreference||'AUTO').toUpperCase();
+  let chosenCurrency='USD';
+  let cAmt=hasDualAmountColumns
+    ? (preference==='IDR'?cAmtIdr:cAmtUsd)
+    : mappedAmt;
   if (preference==='IDR') { cAmt=cAmtIdr!==null?cAmtIdr:(headers['AMOUNT']!==undefined?headers['AMOUNT']:null); chosenCurrency='IDR'; }
   else if (preference==='USD') { cAmt=cAmtUsd!==null?cAmtUsd:(headers['AMOUNT']!==undefined?headers['AMOUNT']:null); chosenCurrency='USD'; }
   else {
     if (cAmt===null) cAmt=cAmtUsd!==null?cAmtUsd:cAmtIdr;
     const headerName=Object.keys(headers).find(k=>headers[k]===cAmt)||'';
-    chosenCurrency=/IDR|RUPIAH/i.test(headerName)?'IDR':'USD';
+    chosenCurrency=hasDualAmountColumns?'USD':(/IDR|RUPIAH/i.test(headerName)?'IDR':'USD');
   }
   const cSj=resolveColumn(headers,mapping,'SURAT_JALAN'), cInv=resolveColumn(headers,mapping,'INVOICE_NUMBER');
   const items=[]; let surat='', inv='';
