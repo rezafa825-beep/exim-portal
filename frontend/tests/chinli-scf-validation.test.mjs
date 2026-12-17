@@ -36,7 +36,21 @@ test('Chinli Technology SCF EVA workbook: multi-row PL header, FOC note, and cor
     ['', '', '', '', 15, 15, 21.75, 21.75],
     ['', '', '', 'KET : FOC']
   ];
-  const invoiceHeaders = ['NO','QTY','ITEM NAME','MATERIAL CODE CUSTOMER','MATERIAL CODE CHINLI','PO.NO','SURAT JALAN','U/PRICE','AMOUNT'];
+  // Replikasi posisi kolom Invoice asli: AMOUNT USD di W dan AMOUNT IDR di AD.
+  const invoiceHeaders = Array(30).fill('');
+  Object.assign(invoiceHeaders, {
+    0:'NO',1:'QTY',2:'ITEM NAME',15:'REMARKS',17:'MATERIAL CODE CUSTOMER',
+    18:'MATERIAL CODE CHINLI',19:'PO.NO',20:'SURAT JALAN',21:'U/PRICE',
+    22:'AMOUNT',27:'KURS',28:'UNIT PRICE',29:'AMOUNT'
+  });
+  const invoiceItem = Array(30).fill('');
+  Object.assign(invoiceItem, {
+    0:1,1:15,2:'SCF EVA N-03 HD 25+-3 112cmX180cmX22mm color White',
+    17:'32-5880002-0009',18:'32-5880002-0009',19:'CPTI-OTH-261215-10207',
+    20:'CM-2026-02274',21:0.01,22:0.15
+  });
+  const invoiceIdrSummary = Array(30).fill('');
+  Object.assign(invoiceIdrSummary,{27:17935,28:179.35,29:2690.25});
   const invRows = [
     ['PT. CHINLI PLASTIC MATERIALS INDONESIA'],
     ['Jl. Kudu Keras No. 08 Blok Maun Kel. Tenjomaya,'],
@@ -44,7 +58,8 @@ test('Chinli Technology SCF EVA workbook: multi-row PL header, FOC note, and cor
     ['CONSIGNEE', '', 'PT. CHINLI PLASTIC TECHNOLOGY INDONESIA'],
     ['INVOICE NO: CPMI-2026-00496FOC'],
     invoiceHeaders,
-    makeRow(invoiceHeaders, {NO:1,QTY:15,'ITEM NAME':'SCF EVA N-03 HD 25+-3 112cmX180cmX22mm color White','MATERIAL CODE CUSTOMER':'32-5880002-0009','MATERIAL CODE CHINLI':'32-5880002-0009','PO.NO':'CPTI-OTH-261215-10207','SURAT JALAN':'CM-2026-02274','U/PRICE':0.01,AMOUNT:0.15}),
+    invoiceItem,
+    invoiceIdrSummary,
     makeRow(invoiceHeaders, {QTY:15,'ITEM NAME':'KET : FOC'})
   ];
   const sjRows = [
@@ -97,6 +112,9 @@ test('Chinli Technology SCF EVA workbook: multi-row PL header, FOC note, and cor
   assert.equal(invoice.items[0].item_code, '32-5880002-0009');
   assert.equal(packingList.items[0].item_code, '32-5880002-0009');
   assert.equal(invoice.items[0].quantity, 15);
+  assert.equal(invoice.items[0].price.value, 0.15, 'USD AMOUNT must be read from column W, not duplicate IDR AMOUNT column AD');
+  assert.equal(invoice.total_cif, 0.15, 'Invoice total CIF must preserve USD amount');
+  assert.equal(invoice.total_cif_currency, 'USD');
   assert.equal(packingList.items[0].quantity, 15);
   assert.equal(packingList.total_gw, 21.75);
   assert.equal(packingList.total_nw, 21.75);
