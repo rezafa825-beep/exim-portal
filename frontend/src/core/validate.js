@@ -27,15 +27,15 @@ export function selectDocuments(docs,customer,draft,currencyPreference='AUTO'){
 
 function normalizeIdentityDate(value){
   const raw=String(value??'').trim();if(!raw)return '';
-  let m=raw.match(/^(\\d{4})-(\\d{1,2})-(\\d{1,2})/);if(m)return `${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`;
-  m=raw.match(/^(\\d{1,2})[/-](\\d{1,2})[/-](\\d{4})$/);return m?`${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`:raw;
+  let m=raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);if(m)return `${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`;
+  m=raw.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);return m?`${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`:raw;
 }
 function compareDraftEntities(entities=[]){
   const customers=getCustomers().filter(c=>String(c.status||'ACTIVE').toUpperCase()==='ACTIVE');
   return entities.map(entity=>{
     const customer=customers.find(c=>normCompany(c.customer_name)===normCompany(entity.name));
-    const expected={identity_number:String(customer?.npwp_nitku||'').replace(/\\D/g,''),skep_number:String(customer?.skep_kb_number||'').trim(),skep_date:normalizeIdentityDate(customer?.skep_kb_date)};
-    const actual={identity_number:String(entity.identity_number||'').replace(/\\D/g,''),skep_number:String(entity.skep_number||'').trim(),skep_date:normalizeIdentityDate(entity.skep_date)};
+    const expected={identity_number:String(customer?.npwp_nitku||'').replace(/\D/g,''),skep_number:String(customer?.skep_kb_number||'').trim(),skep_date:normalizeIdentityDate(customer?.skep_kb_date)};
+    const actual={identity_number:String(entity.identity_number||'').replace(/\D/g,''),skep_number:String(entity.skep_number||'').trim(),skep_date:normalizeIdentityDate(entity.skep_date)};
     const fields=[['identity_number','NPWP/NITKU'],['skep_number','Nomor SKEP KB'],['skep_date','Tanggal SKEP KB']];
     const configured=fields.filter(([key])=>expected[key]);
     const mismatched= configured.filter(([key])=>expected[key]!==actual[key]).map(([,label])=>label);
