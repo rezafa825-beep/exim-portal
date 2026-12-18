@@ -10,7 +10,7 @@ function toCurrencyNumber(value, currency) {
   const direct = toNumber(value);
   if (direct !== null || typeof value !== 'string') return direct;
   const text = cleanText(value);
-  const prefix = new RegExp(`^${currency}\\s*`, 'i');
+  const prefix = new RegExp(`^${currency}\s*`, 'i');
   if (!prefix.test(text)) return null;
   return toNumber(text.replace(prefix, ''));
 }
@@ -264,9 +264,9 @@ export function parseDraft(fileData) {
       if(value instanceof Date&&!Number.isNaN(value.getTime())) return value.toISOString().slice(0,10);
       if(typeof value==='number'&&Number.isFinite(value)){const d=new Date(Date.UTC(1899,11,30)+Math.round(value)*86400000);return d.toISOString().slice(0,10);}
       const raw=cleanText(value);if(!raw)return '';
-      let m=raw.match(/^(\\d{1,2})[/-](\\d{1,2})[/-](\\d{4})$/);
+      let m=raw.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
       if(m)return `${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;
-      m=raw.match(/^(\\d{4})-(\\d{1,2})-(\\d{1,2})/);
+      m=raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
       return m?`${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`:raw;
     };
     for(let r=eh.row+1;r<ent.rows.length;r++){
@@ -276,7 +276,7 @@ export function parseDraft(fileData) {
       const skep=cleanText(cSkep===null?'':row[cSkep]);
       const date=dateText(cDate===null?'':row[cDate]);
       const entity={series:cleanText(cSeries===null?'':row[cSeries]),entity_code:cleanText(cCode===null?'':row[cCode]),name,identity_number:identity,address:cleanText(cAddress===null?'':row[cAddress]),skep_number:skep,skep_date:date};
-      const key=[name.toUpperCase().replace(/^PT\\.?\\s*/,'').replace(/\\s+/g,' ').trim(),identity,skep,date].join('|');
+      const key=[name.toUpperCase().replace(/^PT\.?\s*/,'').replace(/\s+/g,' ').trim(),identity,skep,date].join('|');
       const existing=entityRows.find(x=>x._key===key);
       if(existing){
         if(entity.series&&!existing.series_list.includes(entity.series))existing.series_list.push(entity.series);
