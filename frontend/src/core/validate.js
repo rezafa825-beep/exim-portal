@@ -1,7 +1,8 @@
 import { readExcelFile, detectWorkbook } from './excelReader';
 import { parseInvoice, parsePackingList, parseDraft, parseSuratJalan } from './parsers';
 import { crosscheck } from './crosscheck';
-import { findCustomer } from './customers';
+import { findCustomer, getCustomers } from './customers';
+import { normCompany } from './excelReader';
 
 // Jika satu/lebih file berisi beberapa set dokumen (beberapa sheet Invoice/Packing List/Surat Jalan),
 // pilih sheet yang nomornya sama dengan Draft. Bila tidak ada yang cocok, pakai yang pertama (perilaku sebelumnya).
@@ -24,12 +25,30 @@ export function selectDocuments(docs,customer,draft,currencyPreference='AUTO'){
   return {invRec,plRec,sjRec,notes};
 }
 
+function normalizeIdentityDate(value){
+  const raw=String(value??'').trim();if(!raw)return '';
+  let m=raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);if(m)return `${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`;
+  m=raw.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);return m?`${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`:raw;
+}
+function compareDraftEntities(entities=[]){
+  const customers=getCustomers().filter(c=>String(c.status||'ACTIVE').toUpperCase()==='ACTIVE');
+  return entities.map(entity=>{
+    const customer=customers.find(c=>normCompany(c.customer_name)===normCompany(entity.name));
+    const expected={identity_number:String(customer?.npwp_nitku||'').replace(/\D/g,''),skep_number:String(customer?.skep_kb_number||'').trim(),skep_date:normalizeIdentityDate(customer?.skep_kb_date)};
+    const actual={identity_number:String(entity.identity_number||'').replace(/\D/g,''),skep_number:String(entity.skep_number||'').trim(),skep_date:normalizeIdentityDate(entity.skep_date)};
+    const fields=[['identity_number','NPWP/NITKU'],['skep_number','Nomor SKEP KB'],['skep_date','Tanggal SKEP KB']];
+    const configured=fields.filter(([key])=>expected[key]);
+    const mismatched= configured.filter(([key])=>expected[key]!==actual[key]).map(([,label])=>label);
+    const status=!customer?'NOT_REGISTERED':configured.length===0?'NOT_CONFIGURED':mismatched.length?'NOT_MATCH':configured.length<fields.length?'PARTIAL':'MATCH';
+    return {...entity,customer_master_name:customer?.customer_name||'',expected,actual,configured_fields:configured.map(([,label])=>label),mismatched_fields:mismatched,status};
+  });
+}
 export async function validateFiles(files,currencyPreference='AUTO'){
   const fileData=await Promise.all(files.map(readExcelFile));
   const docs=fileData.flatMap(file=>detectWorkbook(file).map(d=>({...d,file})));
   const detected_documents=docs.map(x=>({file:x.file.name,type:x.type,sheet:x.sheetName})); const draftRec=docs.find(x=>x.type==='draft_exim');
   if(!draftRec) throw new Error('Draft EXIM tidak terdeteksi.');
-  const draft=parseDraft(draftRec.file); const customer=findCustomer(draft.company_receiver);
+  const draft=parseDraft(draftRec.file); draft.entities=compareDraftEntities(draft.entities||[]); const customer=findCustomer(draft.company_receiver);
   if(!customer) throw new Error(`Customer belum ada di Customer Master: ${draft.company_receiver||'tidak terbaca'}`);
   // AUTO mengikuti preferensi mata uang customer jika tersedia; pilihan IDR/USD manual tetap menjadi prioritas.
   const effectiveCurrency=String(currencyPreference||'AUTO').toUpperCase()==='AUTO'?(customer.default_currency||'AUTO'):String(currencyPreference).toUpperCase();

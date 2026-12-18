@@ -10,7 +10,7 @@ function toCurrencyNumber(value, currency) {
   const direct = toNumber(value);
   if (direct !== null || typeof value !== 'string') return direct;
   const text = cleanText(value);
-  const prefix = new RegExp(`^${currency}\\s*`, 'i');
+  const prefix = new RegExp(`^${currency}\s*`, 'i');
   if (!prefix.test(text)) return null;
   return toNumber(text.replace(prefix, ''));
 }
@@ -255,12 +255,42 @@ export function parseDraft(fileData) {
   const eh=findHeader(ent.rows,['KODE ENTITAS','NAMA ENTITAS'],20);let sender='',receiver='';
   if(eh){const role=eh.headers['KODE ENTITAS'],name=eh.headers['NAMA ENTITAS'];for(let r=eh.row+1;r<ent.rows.length;r++){const rv=cleanText(ent.rows[r]?.[role]),nv=cleanText(ent.rows[r]?.[name]);if(rv==='3'&&nv)sender=nv;if(rv==='8'&&nv)receiver=nv;}}
   if(!receiver)receiver=cleanText(ent.rows[3]?.[5]||'');if(!sender)sender=cleanText(ent.rows[1]?.[5]||'');
+  const entityRows=[];
+  if(eh){
+    const H=eh.headers;
+    const col=(...names)=>{for(const name of names){const key=name.toUpperCase();if(H[key]!==undefined)return H[key];}return null;};
+    const cSeries=col('SERI'),cCode=col('KODE ENTITAS'),cName=col('NAMA ENTITAS'),cIdentity=col('NOMOR IDENTITAS'),cAddress=col('ALAMAT ENTITAS'),cSkep=col('NOMOR IJIN ENTITAS','NOMOR IZIN ENTITAS'),cDate=col('TANGGAL IJIN ENTITAS','TANGGAL IZIN ENTITAS');
+    const dateText=value=>{
+      if(value instanceof Date&&!Number.isNaN(value.getTime())) return value.toISOString().slice(0,10);
+      if(typeof value==='number'&&Number.isFinite(value)){const d=new Date(Date.UTC(1899,11,30)+Math.round(value)*86400000);return d.toISOString().slice(0,10);}
+      const raw=cleanText(value);if(!raw)return '';
+      let m=raw.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+      if(m)return `${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;
+      m=raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+      return m?`${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`:raw;
+    };
+    for(let r=eh.row+1;r<ent.rows.length;r++){
+      const row=ent.rows[r]||[],name=cleanText(cName===null?'':row[cName]);
+      if(!name)continue;
+      const identity=cleanText(cIdentity===null?'':row[cIdentity]).replace(/[^0-9]/g,'');
+      const skep=cleanText(cSkep===null?'':row[cSkep]);
+      const date=dateText(cDate===null?'':row[cDate]);
+      const entity={series:cleanText(cSeries===null?'':row[cSeries]),entity_code:cleanText(cCode===null?'':row[cCode]),name,identity_number:identity,address:cleanText(cAddress===null?'':row[cAddress]),skep_number:skep,skep_date:date};
+      const key=[name.toUpperCase().replace(/^PT\.?\s*/,'').replace(/\s+/g,' ').trim(),identity,skep,date].join('|');
+      const existing=entityRows.find(x=>x._key===key);
+      if(existing){
+        if(entity.series&&!existing.series_list.includes(entity.series))existing.series_list.push(entity.series);
+        if(entity.entity_code&&!existing.entity_codes.includes(entity.entity_code))existing.entity_codes.push(entity.entity_code);
+      }else entityRows.push({...entity,_key:key,series_list:entity.series?[entity.series]:[],entity_codes:entity.entity_code?[entity.entity_code]:[]});
+    }
+  }
+  const entities=entityRows.map(({_key,...entity})=>({...entity,series:entity.series_list.join(', '),entity_code:entity.entity_codes.join(', ')}));
   const docs={};if(dok){for(const row of dok.rows){for(let i=0;i<row.length;i++){const v=cleanText(row[i]);if(['380','217','640'].includes(v)&&row[i+1])docs[v]=cleanText(row[i+1]);}}}
   const items=[];let gw=0,nw=0;
   if(bar){const bh=findHeader(bar.rows,['KODE BARANG'],10);if(bh){const H=bh.headers,cCode=H['KODE BARANG'],cName=H['URAIAN BARANG']??H['URAIAN']??H['DESCRIPTION']??H['URAIAN BARANG'],cSpec=H['SPESIFIKASI LAIN']??8,cQty=H['JUMLAH SATUAN'],cAmt=H['HARGA PENYERAHAN'],cBruto=H['BRUTO']??20,cNetto=H['NETTO']??19,cCifUsd=H['CIF'],cCifIdr=H['CIF RUPIAH'];for(let r=bh.row+1;r<bar.rows.length;r++){const row=bar.rows[r]||[],code=cleanCode(row[cCode]);if(!code)continue;const amt=toNumber(cAmt!==undefined?row[cAmt]:null),b=toNumber(row[cBruto]),n=toNumber(row[cNetto]),name=cleanText(cName!==undefined?row[cName]:''),sku=cleanText(row[cSpec]),qty=toNumber(cQty!==undefined?row[cQty]:null),cifUsd=toNumber(cCifUsd!==undefined?row[cCifUsd]:null),cifIdr=toNumber(cCifIdr!==undefined?row[cCifIdr]:null),cifValue=cifUsd!==null?cifUsd:(cifIdr!==null?cifIdr:null),cifCurrency=cifUsd!==null?'USD':(cifIdr!==null?'IDR':'');items.push({sequence:items.length+1,item_code:code,item_name:name,item_sku:sku,quantity:qty,price:{value:cifValue,currency:cifCurrency},prices:{USD:cifUsd,IDR:cifIdr},cif_usd:cifUsd,cif_idr:cifIdr,harga_penyerahan:amt,gross_weight:b,net_weight:n});gw+=b||0;nw+=n||0;}}}
   let packageType='',packageQty=0;if(kem){const kh=findHeader(kem.rows,['KODE KEMASAN','JUMLAH KEMASAN'],10)||findHeader(kem.rows,['KEMASAN','JUMLAH'],10);if(kh){const ct=kh.headers['KODE KEMASAN']??kh.headers['JENIS KEMASAN']??kh.headers['KEMASAN'],cq=kh.headers['JUMLAH KEMASAN']??kh.headers['JUMLAH']??kh.headers['QTY'];const types=new Set();for(let r=kh.row+1;r<kem.rows.length;r++){const row=kem.rows[r]||[],t=cleanText(row[ct]),q=toNumber(row[cq]);if(t&&q!==null&&!['KEMASAN','KODE KEMASAN'].includes(t.toUpperCase())){types.add(t);packageQty+=Math.trunc(q);}}packageType=[...types].join(', ');}}
   const totalCifUsd=items.some(x=>x.cif_usd!==null)?items.reduce((v,x)=>v+(x.cif_usd??0),0):null; const totalCifIdr=items.some(x=>x.cif_idr!==null)?items.reduce((v,x)=>v+(x.cif_idr??0),0):null;
   const cifCurrency=totalCifUsd!==null?'USD':'IDR';const totalCif=cifCurrency==='USD'?totalCifUsd:totalCifIdr;
-  return {document_type:'draft_exim',company_sender:sender,company_receiver:receiver,invoice_no:docs['380']||'',packing_list_no:docs['217']||'',surat_jalan:docs['640']||'',items,total_cif:totalCif,total_cif_currency:cifCurrency,total_cif_by_currency:{USD:totalCifUsd,IDR:totalCifIdr},total_gw:gw,total_nw:nw,package_type:packageType,package_quantity:packageQty};
+  return {document_type:'draft_exim',company_sender:sender,company_receiver:receiver,entities,invoice_no:docs['380']||'',packing_list_no:docs['217']||'',surat_jalan:docs['640']||'',items,total_cif:totalCif,total_cif_currency:cifCurrency,total_cif_by_currency:{USD:totalCifUsd,IDR:totalCifIdr},total_gw:gw,total_nw:nw,package_type:packageType,package_quantity:packageQty};
 }
 
