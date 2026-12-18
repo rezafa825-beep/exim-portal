@@ -133,6 +133,7 @@ function Result({data,onNew,summaryOpen=false,onCloseSummary=()=>{}}){
 }
 function EntitasPanel({entities=[],compact=false}){
   if(!entities.length)return null;
+  const displayDate=value=>{const parts=String(value||'').split('-');return parts.length===3&&parts[0].length===4?`${parts[2]}-${parts[1]}-${parts[0]}`:(value||'—')};
   const statusLabel={MATCH:'SESUAI',NOT_MATCH:'TIDAK SESUAI',PARTIAL:'SEBAGIAN TERISI',NOT_CONFIGURED:'BELUM DIATUR',NOT_REGISTERED:'BELUM TERDAFTAR'};
   return <section className={'entitas-panel'+(compact?' is-compact':'')}>
     <div className="entitas-panel-head"><div><span className="entitas-kicker">DRAFT CEISA · SHEET ENTITAS</span><h3>Data Entitas Draft CEISA</h3><p>{entities.length} identitas perusahaan ditemukan · dibandingkan dengan Customer Master jika tersedia.</p></div><span className="entitas-count">{entities.length} ENTITAS</span></div>
@@ -142,7 +143,7 @@ function EntitasPanel({entities=[],compact=false}){
       <div className="entitas-fields">
         <div><span>NPWP / NITKU</span><b>{entity.identity_number||'—'}</b></div>
         <div><span>Nomor SKEP KB</span><b>{entity.skep_number||'—'}</b></div>
-        <div><span>Tanggal SKEP KB</span><b>{entity.skep_date||'—'}</b></div>
+        <div><span>Tanggal SKEP KB</span><b>{displayDate(entity.skep_date)}</b></div>
       </div>
       {entity.customer_master_name&&<p className="entitas-reference">Acuan Customer Master: <b>{entity.customer_master_name}</b></p>}
       {entity.mismatched_fields?.length>0&&<p className="entitas-warning">Tidak sesuai: {entity.mismatched_fields.join(', ')}</p>}
