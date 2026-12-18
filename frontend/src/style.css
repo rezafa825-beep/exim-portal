@@ -1544,3 +1544,25 @@ body{background:var(--rs-canvas);color:var(--rs-ink)}
 .entitas-panel.is-compact .entitas-fields>div{grid-template-columns:94px minmax(0,1fr)}
 @media(max-width:760px){.entitas-grid{grid-template-columns:1fr}.entitas-panel{padding:14px}.entitas-panel.is-compact{margin:13px 15px 0}}
 @media(max-width:420px){.entitas-panel-head{flex-direction:column}.entitas-fields>div{grid-template-columns:94px minmax(0,1fr)}.entitas-status{font-size:7px}}
+
+/* Central Customer Identity Master */
+.customer-master-page{display:grid;gap:18px}
+.customer-central-card{border-color:#d7e2ee}
+.customer-source-note{display:flex;flex-direction:column;gap:4px;padding:12px 14px;margin:-4px 0 16px;background:#eef5fb;border:1px solid #dce8f4;border-radius:9px;color:#36536e;font-size:12px}
+.customer-source-note b{font-size:10px;letter-spacing:1px}
+.customer-source-note span{line-height:1.5}
+.customer-identity-table{min-width:850px;width:100%;border-collapse:collapse}
+.customer-identity-table th{background:#f4f7fa;color:#607080;font-size:11px;text-align:left;text-transform:uppercase;letter-spacing:.4px}
+.customer-identity-table th,.customer-identity-table td{padding:12px 13px;border-bottom:1px solid #e7ebef;vertical-align:top}
+.customer-identity-table td{font-size:12px;line-height:1.5}
+.customer-identity-table .identity-number{font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:.2px}
+.customer-central-tag{display:block;margin-top:5px;color:#47749a;font-size:10px}
+.customer-identity-readonly{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:13px;background:#f5f8fb;border:1px solid #e1e9f1;border-radius:10px}
+.customer-identity-readonly>div{display:grid;gap:5px;min-width:0}
+.customer-identity-readonly small{font-size:10px;color:#71808d;text-transform:uppercase;letter-spacing:.5px}
+.customer-identity-readonly b{font-size:12px;overflow-wrap:anywhere;color:#263c50}
+.customer-identity-readonly p{grid-column:1/-1;margin:0;color:#71808d;font-size:11px}
+.customer-identity-unlinked{padding:12px 14px;background:#fff8e9;border:1px solid #f0dfb8;border-radius:9px;color:#765c2d;font-size:12px;line-height:1.6}
+.customer-mapping-card .section-head{align-items:flex-start}
+.customer-mapping-card .table-wrap{margin-top:12px}
+@media(max-width:760px){.customer-identity-readonly{grid-template-columns:1fr}.customer-identity-readonly p{grid-column:auto}.customer-central-card,.customer-mapping-card{padding:16px}.customer-mapping-card .section-head{flex-direction:column;gap:12px}}
