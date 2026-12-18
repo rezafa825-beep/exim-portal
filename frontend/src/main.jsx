@@ -135,6 +135,17 @@ function ValidationSummaryPopup({data,onClose}){
   const checks=Object.entries(r.checks||{});
   const matched=checks.filter(([,v])=>v==='MATCH').length;
   const mismatches=checks.filter(([,v])=>v!=='MATCH');
+  const inv=data.invoice||{},pl=data.packing_list||{},draft=data.draft||{};
+  const fieldDetails={
+    company:`Invoice: ${inv.company_sender||'—'} → ${inv.company_receiver||'—'} · Draft: ${draft.company_sender||'—'} → ${draft.company_receiver||'—'}`,
+    invoice_number:`Invoice: ${inv.invoice_no||'—'} · Draft: ${draft.invoice_no||'—'}`,
+    packing_list_number:`Packing List: ${pl.packing_list_no||'—'} · Draft: ${draft.packing_list_no||'—'}`,
+    surat_jalan:`Dokumen: ${data.surat_jalan?.surat_jalan||inv.surat_jalan||'—'} · Draft: ${draft.surat_jalan||'—'}`,
+    total_cif:`Invoice: ${formatMoney(inv.total_cif,inv.total_cif_currency)} · Draft: ${formatMoney(draft.total_cif,draft.total_cif_currency)}`,
+    total_gw:`Packing List: ${formatNumber(pl.total_gw)} · Draft: ${formatNumber(draft.total_gw)}`,
+    total_nw:`Packing List: ${formatNumber(pl.total_nw)} · Draft: ${formatNumber(draft.total_nw)}`,
+    package:`Packing List: ${pl.package_type||'—'} (${pl.package_quantity??'—'}) · Draft: ${draft.package_type||'—'} (${draft.package_quantity??'—'})`
+  };
   const itemFields=[
     ['item_code','Item Code','item_code_status',x=>`Invoice: ${x.invoice_code||'—'} · PL: ${x.pl_code||'—'} · Draft: ${x.draft_code||'—'}`],
     ['item_name','Item Name','item_name_status',x=>`Invoice: ${x.invoice_name||'—'} · Draft: ${x.draft_name||'—'}`],
@@ -162,7 +173,7 @@ function ValidationSummaryPopup({data,onClose}){
       </div>
       {mismatches.length===0?<div className="validation-summary-success"><span>✓</span><div><b>Semua pemeriksaan berhasil</b><p>Tidak ditemukan perbedaan pada field yang diperiksa. Detail hasil tetap tersedia di halaman validasi.</p></div></div>:<>
         <div className="validation-summary-section"><h3>Ringkasan data tidak sesuai</h3><p>Field berikut perlu diperiksa:</p>
-          <div className="validation-summary-list">{mismatches.map(([key])=><div className="validation-summary-row" key={key}><span className="summary-alert-dot">!</span><b>{labels[key]||key}</b><span>NOT MATCH</span></div>)}</div>
+          <div className="validation-summary-list">{mismatches.map(([key])=><div className="validation-summary-row" key={key}><span className="summary-alert-dot">!</span><div className="validation-summary-row-copy"><b>{labels[key]||key}</b>{fieldDetails[key]&&<small>{fieldDetails[key]}</small>}</div><span>NOT MATCH</span></div>)}</div>
         </div>
         {itemIssues.length>0&&<div className="validation-summary-section"><h3>Detail per item</h3><div className="validation-summary-item-list">{itemIssues.map(x=><div className="validation-summary-item" key={x.key}><b>{x.label}</b><p>{x.detail}</p></div>)}</div></div>}
       </>}
