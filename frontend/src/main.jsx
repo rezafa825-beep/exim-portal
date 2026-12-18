@@ -86,7 +86,7 @@ function App(){
 }
 
 function NewValidation({result,setResult,busy,setBusy,error,setError}){
-  const [files,setFiles]=useState([]),[drag,setDrag]=useState(false),[currencyPreference,setCurrencyPreference]=useState('AUTO');
+  const [files,setFiles]=useState([]),[drag,setDrag]=useState(false),[currencyPreference,setCurrencyPreference]=useState('AUTO'),[showSummaryPopup,setShowSummaryPopup]=useState(false);
   const addFiles=useCallback(list=>{
     const incoming=[...list].filter(f=>/\.(xlsx|xls|xlsm)$/i.test(f.name));
     setFiles(prev=>{const map=new Map(prev.map(f=>[f.name+f.size,f]));incoming.forEach(f=>map.set(f.name+f.size,f));return [...map.values()]});
@@ -94,8 +94,8 @@ function NewValidation({result,setResult,busy,setBusy,error,setError}){
   },[setError]);
   const onDrop=e=>{e.preventDefault();setDrag(false);addFiles(e.dataTransfer.files)};
   const remove=name=>setFiles(prev=>prev.filter(f=>f.name!==name));
-  const submit=async()=>{if(!files.length)return;setBusy(true);setError('');setResult(null);try{const j=await validateFiles(files,currencyPreference);await addHistory(j);setResult(j);setFiles([])}catch(e){setError(e.message||'Validation gagal')}finally{setBusy(false)}};
-  if(result)return <Result data={result} onNew={()=>{setResult(null);setFiles([])}}/>;
+  const submit=async()=>{if(!files.length)return;setBusy(true);setError('');setResult(null);setShowSummaryPopup(false);try{const j=await validateFiles(files,currencyPreference);await addHistory(j);setResult(j);setShowSummaryPopup(true);setFiles([])}catch(e){setError(e.message||'Validation gagal')}finally{setBusy(false)}};
+  if(result)return <Result data={result} summaryOpen={showSummaryPopup} onCloseSummary={()=>setShowSummaryPopup(false)} onNew={()=>{setResult(null);setFiles([]);setShowSummaryPopup(false)}}/>;
   return <>
     <section className="card hero">
       <div className="hero-icon">✓</div><h2>Cross-check dokumen EXIM</h2>
@@ -114,10 +114,10 @@ function NewValidation({result,setResult,busy,setBusy,error,setError}){
 }
 function formatBytes(n){if(n<1024)return `${n} B`;if(n<1024*1024)return `${(n/1024).toFixed(0)} KB`;return `${(n/1024/1024).toFixed(1)} MB`}
 
-function Result({data,onNew}){
+function Result({data,onNew,summaryOpen=false,onCloseSummary=()=>{}}){
   const r=data.result; const matched=r.overall_status==='MATCH';
   const docs=Object.entries(data.detected_documents||{});
-  return <section className="card result">
+  return <><section className="card result">
     <div className={'overall '+(matched?'ok':'bad')}><div className="overall-symbol">{matched?'✓':'!'}</div><div><b>{matched?'DATA MATCH':'DATA NOT MATCH'}</b><span>{matched?'Seluruh field wajib sesuai.':'Terdapat field yang perlu diperiksa kembali.'}</span></div></div>
     <p className="muted selected-currency">Valuta pembanding harga: <b>{data.currency_preference||'AUTO'}</b></p>
     <div className="summary-grid"><Info k="Customer" v={data.customer}/><Info k="Invoice" v={data.invoice.invoice_no} sub={data.invoice.invoice_date?`DATE : ${data.invoice.invoice_date}`:''}/><Info k="Packing List" v={data.packing_list.packing_list_no} sub={data.packing_list.packing_list_date?`DATE : ${data.packing_list.packing_list_date}`:''}/><Info k="Surat Jalan" v={data.surat_jalan?.surat_jalan||data.invoice.surat_jalan}/><Info k="Item Count" v={r.items.length}/></div>
@@ -128,7 +128,47 @@ function Result({data,onNew}){
     <h2>Item Detail</h2><p className="muted">Pencocokan Item Name menggunakan Invoice dan Draft EXIM sebagai acuan utama. Nama dari Packing List tetap ditampilkan sebagai informasi tambahan dan tidak menentukan status Item Name.</p><div className="table-wrap"><table className="items"><thead><tr><th>No</th><th>Invoice Code</th><th>PL Code</th><th>Draft Code</th>{data.customer?.toUpperCase().includes('ADONIA')&&<><th>SKU Invoice</th><th>Spesifikasi Lain Draft</th><th>SKU</th></>}<th>Invoice Name</th><th>PL Name</th><th>Draft Name</th><th>Qty Inv</th><th>Qty PL</th><th>Qty Draft</th><th>Harga Invoice</th><th>Harga Draft</th><th>Harga</th><th>GW PL</th><th>GW Draft</th><th>GW</th><th>NW PL</th><th>NW Draft</th><th>NW</th></tr></thead><tbody>{r.items.map(x=><tr key={x.sequence}><td>{x.sequence}</td><Cell v={x.invoice_code} s={x.item_code_cell_status?.invoice||x.item_code_status}/><Cell v={x.pl_code} s={x.item_code_cell_status?.pl||x.item_code_status}/><Cell v={x.draft_code} s={x.item_code_cell_status?.draft||x.item_code_status}/>{data.customer?.toUpperCase().includes('ADONIA')&&<><Cell v={x.invoice_sku} s={x.sku_status}/><Cell v={x.draft_sku} s={x.sku_status}/><Cell v={x.sku_status} s={x.sku_status}/></>}<Cell v={x.invoice_name} s={x.item_name_cell_status?.invoice||x.item_name_status}/><Cell v={x.pl_name} s={x.item_name_cell_status?.pl||x.item_name_status}/><Cell v={x.draft_name} s={x.item_name_cell_status?.draft||x.item_name_status}/><Cell v={x.invoice_quantity} s={x.quantity_status}/><Cell v={x.pl_quantity} s={x.quantity_status}/><Cell v={x.draft_quantity} s={x.quantity_status}/><Cell v={formatMoney(x.invoice_price,x.invoice_currency)} s={x.price_status}/><Cell v={formatMoney(x.draft_price,x.draft_currency)} s={x.price_status}/><Cell v={x.price_status} s={x.price_status}/><Cell v={formatNumber(x.pl_gross_weight)} s={x.gw_status}/><Cell v={formatNumber(x.draft_gross_weight)} s={x.gw_status}/><Cell v={x.gw_status} s={x.gw_status}/><Cell v={formatNumber(x.pl_net_weight)} s={x.nw_status}/><Cell v={formatNumber(x.draft_net_weight)} s={x.nw_status}/><Cell v={x.nw_status} s={x.nw_status}/></tr>)}</tbody></table></div>
     {r.notes?.length>0&&<div className="notes"><h2>Notes</h2>{r.notes.map(n=><div key={n}>• {n}</div>)}</div>}
     <div className="result-actions"><button type="button" className="secondary" onClick={onNew}>＋ New Validation</button></div>
-  </section>
+  </section>{summaryOpen&&<ValidationSummaryPopup data={data} onClose={onCloseSummary}/>}</>
+}
+function ValidationSummaryPopup({data,onClose}){
+  const r=data.result||{};
+  const checks=Object.entries(r.checks||{});
+  const matched=checks.filter(([,v])=>v==='MATCH').length;
+  const mismatches=checks.filter(([,v])=>v!=='MATCH');
+  const itemFields=[
+    ['item_code','Item Code','item_code_status',x=>`Invoice: ${x.invoice_code||'—'} · PL: ${x.pl_code||'—'} · Draft: ${x.draft_code||'—'}`],
+    ['item_name','Item Name','item_name_status',x=>`Invoice: ${x.invoice_name||'—'} · Draft: ${x.draft_name||'—'}`],
+    ['sku','SKU Invoice vs Draft','sku_status',x=>`Invoice: ${x.invoice_sku||'—'} · Draft: ${x.draft_sku||'—'}`],
+    ['quantity','Quantity','quantity_status',x=>`Invoice: ${x.invoice_quantity??'—'} · PL: ${x.pl_quantity??'—'} · Draft: ${x.draft_quantity??'—'}`],
+    ['item_price','Harga per Item','price_status',x=>`Invoice: ${formatMoney(x.invoice_price,x.invoice_currency)} · Draft: ${formatMoney(x.draft_price,x.draft_currency)}`],
+    ['item_gw','GW per Item','gw_status',x=>`PL: ${formatNumber(x.pl_gross_weight)} · Draft: ${formatNumber(x.draft_gross_weight)}`],
+    ['item_nw','NW per Item','nw_status',x=>`PL: ${formatNumber(x.pl_net_weight)} · Draft: ${formatNumber(x.draft_net_weight)}`]
+  ];
+  const itemIssues=itemFields.flatMap(([key,label,statusKey,describe])=>{
+    if(!mismatches.some(([k])=>k===key))return [];
+    return (r.items||[]).filter(x=>x[statusKey]==='NOT MATCH').map(x=>({key:key+':'+x.sequence,label:`Item No. ${x.sequence} · ${label}`,detail:describe(x)}));
+  });
+  return <div className="validation-summary-overlay" role="presentation">
+    <section className="validation-summary-modal" role="dialog" aria-modal="true" aria-labelledby="validation-summary-title">
+      <div className={'validation-summary-head '+(mismatches.length?'is-mismatch':'is-match')}>
+        <div className="validation-summary-icon">{mismatches.length?'!':'✓'}</div>
+        <div><span className="validation-summary-kicker">EXIM DOCUMENT CONTROL</span><h2 id="validation-summary-title">{mismatches.length?'VALIDATION NEEDS REVIEW':'VALIDATION SUCCESS'}</h2><p>{mismatches.length?'Ditemukan data yang belum sesuai. Periksa ringkasan sebelum melanjutkan.':'Seluruh data yang diperiksa sudah sesuai.'}</p></div>
+        <button type="button" className="validation-summary-x" onClick={onClose} aria-label="Tutup ringkasan">×</button>
+      </div>
+      <div className="validation-summary-stats">
+        <div><b>{checks.length}</b><span>Total pemeriksaan</span></div>
+        <div className="summary-stat-good"><b>{matched}</b><span>Match</span></div>
+        <div className={mismatches.length?'summary-stat-bad':''}><b>{mismatches.length}</b><span>Not match</span></div>
+      </div>
+      {mismatches.length===0?<div className="validation-summary-success"><span>✓</span><div><b>Semua pemeriksaan berhasil</b><p>Tidak ditemukan perbedaan pada field yang diperiksa. Detail hasil tetap tersedia di halaman validasi.</p></div></div>:<>
+        <div className="validation-summary-section"><h3>Ringkasan data tidak sesuai</h3><p>Field berikut perlu diperiksa:</p>
+          <div className="validation-summary-list">{mismatches.map(([key])=><div className="validation-summary-row" key={key}><span className="summary-alert-dot">!</span><b>{labels[key]||key}</b><span>NOT MATCH</span></div>)}</div>
+        </div>
+        {itemIssues.length>0&&<div className="validation-summary-section"><h3>Detail per item</h3><div className="validation-summary-item-list">{itemIssues.map(x=><div className="validation-summary-item" key={x.key}><b>{x.label}</b><p>{x.detail}</p></div>)}</div></div>}
+      </>}
+      <div className="validation-summary-actions"><button type="button" className="secondary" onClick={onClose}>Lihat detail hasil</button><button type="button" className="primary" onClick={onClose}>Tutup ringkasan</button></div>
+    </section>
+  </div>;
 }
 function formatMoney(v,c){if(v===null||v===undefined)return '—';return `${c||''} ${Number(v).toLocaleString('id-ID',{minimumFractionDigits:2,maximumFractionDigits:4})}`.trim()}
 function formatNumber(v){if(v===null||v===undefined)return '—';return Number(v).toLocaleString('id-ID',{minimumFractionDigits:0,maximumFractionDigits:4})}
