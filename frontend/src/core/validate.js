@@ -2,6 +2,7 @@ import { readExcelFile, detectWorkbook } from './excelReader';
 import { parseInvoice, parsePackingList, parseDraft, parseSuratJalan } from './parsers';
 import { crosscheck } from './crosscheck';
 import { findCustomer, getCustomers } from './customers';
+import { findCustomerIdentity } from './customerIdentityMaster';
 import { normCompany } from './excelReader';
 
 // Jika satu/lebih file berisi beberapa set dokumen (beberapa sheet Invoice/Packing List/Surat Jalan),
@@ -31,14 +32,13 @@ function normalizeIdentityDate(value){
   m=raw.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);return m?`${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`:raw;
 }
 function compareDraftEntities(entities=[]){
-  const customers=getCustomers().filter(c=>String(c.status||'ACTIVE').toUpperCase()==='ACTIVE');
   return entities.map(entity=>{
-    const customer=customers.find(c=>normCompany(c.customer_name)===normCompany(entity.name));
+    const customer=findCustomerIdentity(entity.name);
     const expected={identity_number:String(customer?.npwp_nitku||'').replace(/\D/g,''),skep_number:String(customer?.skep_kb_number||'').trim(),skep_date:normalizeIdentityDate(customer?.skep_kb_date)};
     const actual={identity_number:String(entity.identity_number||'').replace(/\D/g,''),skep_number:String(entity.skep_number||'').trim(),skep_date:normalizeIdentityDate(entity.skep_date)};
     const fields=[['identity_number','NPWP/NITKU'],['skep_number','Nomor SKEP KB'],['skep_date','Tanggal SKEP KB']];
     const configured=fields.filter(([key])=>expected[key]);
-    const mismatched= configured.filter(([key])=>expected[key]!==actual[key]).map(([,label])=>label);
+    const mismatched=configured.filter(([key])=>expected[key]!==actual[key]).map(([,label])=>label);
     const status=!customer?'NOT_REGISTERED':configured.length===0?'NOT_CONFIGURED':mismatched.length?'NOT_MATCH':configured.length<fields.length?'PARTIAL':'MATCH';
     return {...entity,customer_master_name:customer?.customer_name||'',expected,actual,configured_fields:configured.map(([,label])=>label),mismatched_fields:mismatched,status};
   });
