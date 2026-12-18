@@ -6,6 +6,14 @@ function getSheet(fileData, sheetName) {
 function rowIsAggregation(value, labels) {
   return (labels || 'TOTAL;SUBTOTAL;GRAND TOTAL').split(';').map(x => x.trim().toUpperCase()).includes(cleanText(value).toUpperCase());
 }
+function toCurrencyNumber(value, currency) {
+  const direct = toNumber(value);
+  if (direct !== null || typeof value !== 'string') return direct;
+  const text = cleanText(value);
+  const prefix = new RegExp(`^${currency}\\s*`, 'i');
+  if (!prefix.test(text)) return null;
+  return toNumber(text.replace(prefix, ''));
+}
 
 export function parseInvoice(fileData, mapping, sheetName, currencyPreference = 'AUTO') {
   const candidates = fileData.sheets.map(sheet => {
@@ -51,13 +59,15 @@ export function parseInvoice(fileData, mapping, sheetName, currencyPreference = 
     const row=sheet.rows[r]||[]; const name=cleanText(cName!==null?row[cName]:'');
     if (!name || rowIsAggregation(name,'TOTAL;SUBTOTAL;GRAND TOTAL') || isHeaderLikeRow(row,headers)) continue;
     const qty=toNumber(cQty!==null?row[cQty]:null);
-    let rawUsd=toNumber(cAmtUsd!==null?row[cAmtUsd]:null); const rawIdr=toNumber(cAmtIdr!==null?row[cAmtIdr]:null);
+    // Terima nominal yang tersimpan sebagai teks dengan prefiks mata uang, misalnya "USD 72.96".
+    // Parsing ini hanya untuk nilai AMOUNT; perhitungan total tetap menjumlahkan harga tiap item.
+    let rawUsd=toCurrencyNumber(cAmtUsd!==null?row[cAmtUsd]:null, 'USD'); const rawIdr=toCurrencyNumber(cAmtIdr!==null?row[cAmtIdr]:null, 'IDR');
     // Format Invoice PT. Chinli Plastic Technology Indonesia: kolom K berisi label USD, nominal berada di kolom L.
     if(rawUsd===null&&cAmtUsd!==null&&String(row[cAmtUsd]??'').trim().toUpperCase()==='USD') rawUsd=toNumber(row[cAmtUsd+1]);
     const genericAmountOnly=headers['AMOUNT']!==undefined&&headers['AMOUNT (USD)']===undefined&&headers['USD AMOUNT']===undefined&&cAmtIdr===null;
     const usd=preference==='IDR'&&genericAmountOnly?null:rawUsd;
     const idr=preference==='IDR'&&genericAmountOnly?rawUsd:(preference==='USD'&&genericAmountOnly?null:rawIdr);
-    const chosenValue=cAmt!==null?toNumber(row[cAmt]):null;
+    const chosenValue=(cAmt!==null?toNumber(row[cAmt]):null) ?? (chosenCurrency==='USD'?rawUsd:rawIdr);
     const amountCurrency=chosenCurrency;
     const priceValue=preference==='AUTO' ? chosenValue : (preference==='IDR'?(idr!==null?idr:(cAmtIdr===null&&headers['AMOUNT']!==undefined?chosenValue:null)):(usd!==null?usd:chosenValue));
     const priceUsd=preference==='USD'&&usd===null?priceValue:usd;
