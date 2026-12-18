@@ -110,7 +110,7 @@ function NewValidation({result,setResult,busy,setBusy,error,setError}){
       <button type="button" className="primary wide" disabled={!files.length||busy} onClick={submit}>{busy?<><span className="spinner"/> MEMERIKSA DOKUMEN...</>:'CHECK DATA'}</button>
       {error&&<div className="error">⚠ {error}</div>}
     </section>
-    <section className="privacy card"><div className="privacy-icon">⌁</div><div><b>Privasi data</b><p>File Excel diproses langsung oleh browser kamu dan tidak di-upload ke server. History dan Customer Master tersimpan lokal di browser.</p></div></section>
+    <section className="privacy card"><div className="privacy-icon">⌁</div><div><b>Privasi data</b><p>File Excel diproses langsung oleh browser kamu dan tidak di-upload ke server. History dan Document Mapping tersimpan lokal di browser. Master Identitas Perusahaan dimuat dari data pusat GitHub.</p></div></section>
   </>
 }
 function formatBytes(n){if(n<1024)return `${n} B`;if(n<1024*1024)return `${(n/1024).toFixed(0)} KB`;return `${(n/1024/1024).toFixed(1)} MB`}
