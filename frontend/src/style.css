@@ -1503,3 +1503,6 @@ body{background:var(--rs-canvas);color:var(--rs-ink)}
   .validation-summary-actions{padding:16px 15px;flex-direction:column-reverse}
   .validation-summary-actions button{width:100%}
 }
+
+.validation-summary-row-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:4px}
+.validation-summary-row-copy small{color:#7b8b99;font-size:9px;line-height:1.45;overflow-wrap:anywhere}
