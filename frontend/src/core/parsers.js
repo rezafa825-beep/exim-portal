@@ -79,7 +79,7 @@ export function parseInvoice(fileData, mapping, sheetName, currencyPreference = 
   return {document_type:'invoice',invoice_no:inv,invoice_date:invoiceDate,surat_jalan:surat,items,total_cif:total,total_cif_currency:chosenCurrency,total_cif_by_currency:{USD:totalUsd,IDR:totalIdr},...extractParties(sheet.rows)};
 }
 
-export function parsePackingList(fileData, mapping, rowRule, sheetName) {
+export function parsePackingList(fileData, mapping, rowRule, sheetName, customerName = '') {
   // Nomor PL biasanya berada di area metadata, jauh dari header tabel. Jangan ikutkan
   // field ini saat menentukan baris header agar parser tidak mulai membaca dari baris metadata.
   const required = Object.entries(mapping || {})
@@ -118,6 +118,8 @@ export function parsePackingList(fileData, mapping, rowRule, sheetName) {
   let totalGw = 0, totalNw = 0, plno = '', pkgType = '', pkgQty = 0;
   const labels = rowRule?.aggregation_labels || 'TOTAL;SUBTOTAL;GRAND TOTAL';
   const isTotalRow = row => (row || []).some(v => /^(TOTAL|SUBTOTAL|GRAND TOTAL)\b/i.test(cleanText(v)));
+  // Adonia: subtotal/total pada PL hanya baris ringkasan. Total GW/NW tetap
+  // dihitung dari penjumlahan setiap baris barang valid, sama seperti metode item-sum.
 
   for (let r = h.row + 1; r < sheet.rows.length; r++) {
     const row = sheet.rows[r] || [];
@@ -179,15 +181,20 @@ export function parsePackingList(fileData, mapping, rowRule, sheetName) {
     }
   }
 
-  // Jika tabel menyediakan baris TOTAL, gunakan berat total eksplisit agar tidak menggandakan subtotal.
-  for (let rr = h.row + 1; rr < sheet.rows.length; rr++) {
-    const row = sheet.rows[rr] || [];
-    if (!isTotalRow(row)) continue;
-    const gw = cGw !== null ? toNumber(row[cGw]) : null;
-    const nw = cNw !== null ? toNumber(row[cNw]) : null;
-    if (gw !== null) totalGw = gw;
-    if (nw !== null) totalNw = nw;
-    break;
+  // Customer selain Adonia mempertahankan perilaku lama: bila ada baris TOTAL,
+  // nilai eksplisit pada baris tersebut dapat menggantikan akumulasi item.
+  // Khusus Adonia, jangan pernah menimpa hasil penjumlahan item dengan subtotal.
+  const isAdonia = /ADONIA/i.test(customerName || '');
+  if (!isAdonia) {
+    for (let rr = h.row + 1; rr < sheet.rows.length; rr++) {
+      const row = sheet.rows[rr] || [];
+      if (!isTotalRow(row)) continue;
+      const gw = cGw !== null ? toNumber(row[cGw]) : null;
+      const nw = cNw !== null ? toNumber(row[cNw]) : null;
+      if (gw !== null) totalGw = gw;
+      if (nw !== null) totalNw = nw;
+      break;
+    }
   }
 
   if (!plno) plno = findInlineValue(sheet.rows, ['PACKING LIST NO', 'PL NO', 'INVOICE NO']);

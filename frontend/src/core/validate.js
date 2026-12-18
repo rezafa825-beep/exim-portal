@@ -19,7 +19,7 @@ export function selectDocuments(docs,customer,draft,currencyPreference='AUTO'){
     return used;
   };
   const invRec=pick('invoice','Invoice',draft.invoice_no,d=>parseInvoice(d.file,customer.mappings.invoice,d.sheetName,currencyPreference).invoice_no);
-  const plRec=pick('packing_list','Packing List',draft.packing_list_no,d=>parsePackingList(d.file,customer.mappings.packing_list,customer.row_rule,d.sheetName).packing_list_no);
+  const plRec=pick('packing_list','Packing List',draft.packing_list_no,d=>parsePackingList(d.file,customer.mappings.packing_list,customer.row_rule,d.sheetName,customer.customer_name).packing_list_no);
   const sjRec=pick('surat_jalan','Surat Jalan',draft.surat_jalan,d=>parseSuratJalan(d.file,customer.mappings.surat_jalan||customer.mappings.invoice,d.sheetName).surat_jalan);
   return {invRec,plRec,sjRec,notes};
 }
@@ -35,7 +35,7 @@ export async function validateFiles(files,currencyPreference='AUTO'){
   const effectiveCurrency=String(currencyPreference||'AUTO').toUpperCase()==='AUTO'?(customer.default_currency||'AUTO'):String(currencyPreference).toUpperCase();
   const sel=selectDocuments(docs,customer,draft,effectiveCurrency); const invRec=sel.invRec, plRec=sel.plRec, sjRec=sel.sjRec;
   if(!invRec||!plRec) throw new Error('Invoice dan Packing List wajib tersedia.');
-  const inv=parseInvoice(invRec.file,customer.mappings.invoice,invRec.sheetName,effectiveCurrency); const pl=parsePackingList(plRec.file,customer.mappings.packing_list,customer.row_rule,plRec.sheetName); const sj=sjRec ? parseSuratJalan(sjRec.file,customer.mappings.surat_jalan||customer.mappings.invoice,sjRec.sheetName) : null; if(sj?.surat_jalan) inv.surat_jalan=sj.surat_jalan;
+  const inv=parseInvoice(invRec.file,customer.mappings.invoice,invRec.sheetName,effectiveCurrency); const pl=parsePackingList(plRec.file,customer.mappings.packing_list,customer.row_rule,plRec.sheetName,customer.customer_name); const sj=sjRec ? parseSuratJalan(sjRec.file,customer.mappings.surat_jalan||customer.mappings.invoice,sjRec.sheetName) : null; if(sj?.surat_jalan) inv.surat_jalan=sj.surat_jalan;
   const issues=[];if(!inv.invoice_no)issues.push('Invoice Number tidak terbaca');if(!pl.packing_list_no)issues.push('Packing List Number tidak terbaca');if(!inv.items.length)issues.push('Item Invoice tidak terbaca');if(!pl.items.length)issues.push('Item Packing List tidak terbaca');if(issues.length)throw new Error(`Dokumen belum dapat dipetakan dengan yakin: ${issues.join('; ')}. Periksa struktur/header file.`);
   const result=crosscheck(inv,pl,draft,sj,{currencyPreference:effectiveCurrency,customerName:customer.customer_name}); result.notes=[...(result.notes||[]),...sel.notes];return {session_id:crypto.randomUUID(),customer:customer.customer_name,currency_preference:effectiveCurrency,invoice:inv,packing_list:pl,surat_jalan:sj,draft,result,detected_documents,created_at:new Date().toISOString()};
 }
