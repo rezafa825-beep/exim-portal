@@ -122,6 +122,7 @@ function Result({data,onNew,summaryOpen=false,onCloseSummary=()=>{}}){
     <p className="muted selected-currency">Valuta pembanding harga: <b>{data.currency_preference||'AUTO'}</b></p>
     <div className="summary-grid"><Info k="Customer" v={data.customer}/><Info k="Invoice" v={data.invoice.invoice_no} sub={data.invoice.invoice_date?`DATE : ${data.invoice.invoice_date}`:''}/><Info k="Packing List" v={data.packing_list.packing_list_no} sub={data.packing_list.packing_list_date?`DATE : ${data.packing_list.packing_list_date}`:''}/><Info k="Surat Jalan" v={data.surat_jalan?.surat_jalan||data.invoice.surat_jalan}/><Info k="Item Count" v={r.items.length}/></div>
     <div className="package-grid"><Info k="Kemasan Packing List" v={data.packing_list.package_type||'—'} sub={`Jumlah: ${data.packing_list.package_quantity??'—'}`}/><Info k="Kemasan Draft EXIM" v={data.draft.package_type||'—'} sub={`Jumlah: ${data.draft.package_quantity??'—'}`}/></div>
+    <EntitasPanel entities={data.draft?.entities||[]}/>
     {docs.length>0&&<div className="detected"><b>Dokumen terdeteksi</b>{docs.map(([i,d])=><span key={i} className="doc-chip">{docLabels[d.type]||d.type}<small>{d.sheet}</small></span>)}</div>}
     <h2>Validation Summary</h2><table className="checks"><tbody>{Object.entries(r.checks).map(([k,v])=><tr key={k}><td>{labels[k]||k}</td><td><span className={'status '+(v==='MATCH'?'match':'mismatch')}>{v}</span></td></tr>)}</tbody></table>
     {r.mismatches?.length>0&&<div className="notes mismatch-box"><h2>Yang perlu diperiksa</h2>{r.mismatches.map(k=><div key={k}>• {labels[k]||k}</div>)}</div>}
@@ -129,6 +130,27 @@ function Result({data,onNew,summaryOpen=false,onCloseSummary=()=>{}}){
     {r.notes?.length>0&&<div className="notes"><h2>Notes</h2>{r.notes.map(n=><div key={n}>• {n}</div>)}</div>}
     <div className="result-actions"><button type="button" className="secondary" onClick={onNew}>＋ New Validation</button></div>
   </section>{summaryOpen&&<ValidationSummaryPopup data={data} onClose={onCloseSummary}/>}</>
+}
+function EntitasPanel({entities=[],compact=false}){
+  if(!entities.length)return null;
+  const statusLabel={MATCH:'SESUAI',NOT_MATCH:'TIDAK SESUAI',PARTIAL:'SEBAGIAN TERISI',NOT_CONFIGURED:'BELUM DIATUR',NOT_REGISTERED:'BELUM TERDAFTAR'};
+  return <section className={'entitas-panel'+(compact?' is-compact':'')}>
+    <div className="entitas-panel-head"><div><span className="entitas-kicker">DRAFT CEISA · SHEET ENTITAS</span><h3>Data Entitas Draft CEISA</h3><p>{entities.length} identitas perusahaan ditemukan · dibandingkan dengan Customer Master jika tersedia.</p></div><span className="entitas-count">{entities.length} ENTITAS</span></div>
+    <div className="entitas-grid">{entities.map((entity,index)=><article className="entitas-card" key={entity.name+'-'+entity.identity_number+'-'+entity.skep_number+'-'+index}>
+      <div className="entitas-card-head"><div><span className="entitas-index">ENTITAS {String(index+1).padStart(2,'0')}</span><h4>{entity.name}</h4></div><span className={'entitas-status '+String(entity.status||'NOT_CONFIGURED').toLowerCase().replaceAll('_','-')}>{statusLabel[entity.status]||'BELUM DICEK'}</span></div>
+      <div className="entitas-meta"><span>Kode Entitas: <b>{entity.entity_code||'—'}</b></span><span>Seri: <b>{entity.series||'—'}</b></span></div>
+      <div className="entitas-fields">
+        <div><span>NPWP / NITKU</span><b>{entity.identity_number||'—'}</b></div>
+        <div><span>Nomor SKEP KB</span><b>{entity.skep_number||'—'}</b></div>
+        <div><span>Tanggal SKEP KB</span><b>{entity.skep_date||'—'}</b></div>
+      </div>
+      {entity.customer_master_name&&<p className="entitas-reference">Acuan Customer Master: <b>{entity.customer_master_name}</b></p>}
+      {entity.mismatched_fields?.length>0&&<p className="entitas-warning">Tidak sesuai: {entity.mismatched_fields.join(', ')}</p>}
+      {!entity.customer_master_name&&<p className="entitas-pending">Belum ada customer dengan nama yang cocok di Customer Master.</p>}
+      {entity.status==='NOT_CONFIGURED'&&<p className="entitas-pending">Lengkapi data identitas perusahaan melalui Edit Customer untuk mengaktifkan pencocokan.</p>}
+      {entity.status==='PARTIAL'&&<p className="entitas-pending">Sebagian data Customer Master belum diisi; hanya field yang tersedia yang dibandingkan.</p>}
+    </article>)}</div>
+  </section>;
 }
 function ValidationSummaryPopup({data,onClose}){
   const r=data.result||{};
@@ -166,6 +188,7 @@ function ValidationSummaryPopup({data,onClose}){
         <div><span className="validation-summary-kicker">EXIM DOCUMENT CONTROL</span><h2 id="validation-summary-title">{mismatches.length?'VALIDATION NEEDS REVIEW':'VALIDATION SUCCESS'}</h2><p>{mismatches.length?'Ditemukan data yang belum sesuai. Periksa ringkasan sebelum melanjutkan.':'Seluruh data yang diperiksa sudah sesuai.'}</p></div>
         <button type="button" className="validation-summary-x" onClick={onClose} aria-label="Tutup ringkasan">×</button>
       </div>
+      <EntitasPanel entities={draft.entities||[]} compact/>
       <div className="validation-summary-stats">
         <div><b>{checks.length}</b><span>Total pemeriksaan</span></div>
         <div className="summary-stat-good"><b>{matched}</b><span>Match</span></div>
