@@ -156,7 +156,13 @@ function EntitasPanel({entities=[],compact=false}){
 }
 function ValidationSummaryPopup({data,onClose}){
   const r=data.result||{};
-  const checks=Object.entries(r.checks||{});
+  const entityChecks=(data.draft?.entities||[]).flatMap((entity,index)=>
+    (entity.configured_fields||[]).map(label=>[
+      'entity:'+index+':'+label,
+      (entity.mismatched_fields||[]).includes(label)?'NOT MATCH':'MATCH'
+    ])
+  );
+  const checks=[...Object.entries(r.checks||{}),...entityChecks];
   const matched=checks.filter(([,v])=>v==='MATCH').length;
   const mismatches=checks.filter(([,v])=>v!=='MATCH');
   const inv=data.invoice||{},pl=data.packing_list||{},draft=data.draft||{};
@@ -170,6 +176,15 @@ function ValidationSummaryPopup({data,onClose}){
     total_nw:`Packing List: ${formatNumber(pl.total_nw)} · Draft: ${formatNumber(draft.total_nw)}`,
     package:`Packing List: ${pl.package_type||'—'} (${pl.package_quantity??'—'}) · Draft: ${draft.package_type||'—'} (${draft.package_quantity??'—'})`
   };
+  for(const [key] of entityChecks){
+    const [,index,label]=key.split(':');
+    const entity=draft.entities[Number(index)];
+    const field={'NPWP/NITKU':'identity_number','Nomor SKEP KB':'skep_number','Tanggal SKEP KB':'skep_date'}[label];
+    if(field){
+      labels[key]=entity.name+' · '+label;
+      fieldDetails[key]='Draft: '+(entity.actual?.[field]||'—')+' · Master: '+(entity.expected?.[field]||'—');
+    }
+  }
   const itemFields=[
     ['item_code','Item Code','item_code_status',x=>`Invoice: ${x.invoice_code||'—'} · PL: ${x.pl_code||'—'} · Draft: ${x.draft_code||'—'}`],
     ['item_name','Item Name','item_name_status',x=>`Invoice: ${x.invoice_name||'—'} · Draft: ${x.draft_name||'—'}`],
