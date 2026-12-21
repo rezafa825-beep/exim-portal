@@ -261,7 +261,11 @@ export function parseDraft(fileData) {
     const col=(...names)=>{for(const name of names){const key=name.toUpperCase();if(H[key]!==undefined)return H[key];}return null;};
     const cSeries=col('SERI'),cCode=col('KODE ENTITAS'),cName=col('NAMA ENTITAS'),cIdentity=col('NOMOR IDENTITAS'),cAddress=col('ALAMAT ENTITAS'),cSkep=col('NOMOR IJIN ENTITAS','NOMOR IZIN ENTITAS'),cDate=col('TANGGAL IJIN ENTITAS','TANGGAL IZIN ENTITAS');
     const dateText=value=>{
-      if(value instanceof Date&&!Number.isNaN(value.getTime())) return value.toISOString().slice(0,10);
+      if(value instanceof Date&&!Number.isNaN(value.getTime())) {
+        // Excel dates are local calendar dates, not UTC instants.
+        const y=value.getFullYear(),m=String(value.getMonth()+1).padStart(2,'0'),d=String(value.getDate()).padStart(2,'0');
+        return `${y}-${m}-${d}`;
+      }
       if(typeof value==='number'&&Number.isFinite(value)){const d=new Date(Date.UTC(1899,11,30)+Math.round(value)*86400000);return d.toISOString().slice(0,10);}
       const raw=cleanText(value);if(!raw)return '';
       let m=raw.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
