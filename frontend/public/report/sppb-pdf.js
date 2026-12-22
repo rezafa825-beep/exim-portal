@@ -5,7 +5,7 @@
   const today = () => new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Jakarta",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date()).reduce((a,p)=>(a[p.type]=p.value,a),{});
   const t = today(), date = t.year+"-"+t.month+"-"+t.day;
   const dayOf = s => { if(!/^\d{4}-\d{2}-\d{2}$/.test(s)) return ""; const d=new Date(s+"T12:00:00Z"); return isNaN(d)? "":days[d.getUTCDay()]; };
-  const dateText = s => s.split("-").reverse().join("-");
+  const dateText = s => s ? s.split("-").reverse().join("-") : "";
   const timeOK = s => !s || /^(0[1-9]|1[0-9]|2[0-3]):[0-5][0-9]$/.test(s) || s==="24:00";
   for(const prefix of ["stuff","gate"]) {
     el(prefix+"Date").value=date;
@@ -19,7 +19,7 @@
     const values=[];
     for(const prefix of ["stuff","gate"]) {
       const d=el(prefix+"Date").value, h=el(prefix+"Day").value, jam=el(prefix+"Time").value.trim();
-      if(!d || !h) return status("Hari dan tanggal wajib diisi.");
+      
       if(!timeOK(jam)) return status("Format jam harus 01:00–23:59 atau 24:00, atau kosong.");
       values.push([h,dateText(d),jam]);
     }
@@ -46,7 +46,7 @@
         ["Hari","Tanggal","Jam"].forEach((label,j)=>{
           const yy=top+(31+j*17)*sy;
           txt(label,cx+5*sx,yy,8); txt(":",cx+39*sx,yy,8);
-          txt(values[i][j],cx+45*sx,yy,8);
+          if(values[i][j]) txt(values[i][j],cx+45*sx,yy,8);
         });
       });
       const bytes=await pdf.save(), blob=new Blob([bytes],{type:"application/pdf"}), url=URL.createObjectURL(blob);
