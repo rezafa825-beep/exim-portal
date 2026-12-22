@@ -10,13 +10,14 @@
  const type=el("sppbType");
  const templates={
   "27":{titles:["SELESAI STUFFING","GATE OUT"],pos:[58.82,49.41,33.61,9.5]},
+  "261":{titles:["SELESAI STUFFING","GATE OUT"],pos:[56.17,49.41,33.61,9.5]},
   "40":{titles:["GATE IN","SELESAI BONGKAR"],pos:[58.82,64.13,33.61,9.5]},
   custom:{titles:["GATE IN","GATE OUT"],pos:[58.82,64.13,33.61,9.5]}
  };
  const updateType=()=>{
   const mode=el("sppbMode");
   el("sppbModeLabel").hidden=type.value!=="261";
-  const tpl=type.value==="261"&&mode.value==="in"?{titles:["GATE IN","SELESAI BONGKAR"],pos:[58.82,86,33.61,9.5]}:templates[type.value];
+  const tpl=type.value==="261"&&mode.value==="in"?{titles:["GATE IN","SELESAI BONGKAR"],pos:[56.17,86,33.61,9.5]}:templates[type.value];
   prefixes.forEach((p,i)=>{el(p+"Title").value=tpl.titles[i];el("sppbTitle"+(i?"Gate":"Stuff")).textContent=tpl.titles[i];});
   ["X","Y","W","H"].forEach((k,i)=>el("pos"+k).value=tpl.pos[i]);
  };
@@ -29,6 +30,76 @@
  });
  el("sppbFile").addEventListener("change",()=>{const n=el("sppbFile").files.length;el("sppbCount").textContent=n?n+" PDF dipilih.":"";
  status("");});
+
+ // Preview the original page; the same normalized coordinates are used for export.
+ const preview=el("sppbPreview"), overlay=el("sppbOverlay"), canvas=el("sppbCanvas");
+ let previewDoc=null, renderTask=null, previewVersion=0, pageCount=0, previewPage=1;
+ const keys=["X","Y","W","H"];
+ const position=()=>keys.map(k=>Number(el("pos"+k).value));
+ const setPosition=vals=>{keys.forEach((k,i)=>el("pos"+k).value=Math.round(vals[i]*100)/100);syncOverlay();};
+ const syncOverlay=()=>{
+  const [x,y,w,h]=position();
+  Object.assign(overlay.style,{left:x+"%",top:y+"%",width:w+"%",height:h+"%"});
+  el("previewLeftTitle").textContent=el("stuffTitle").value;
+  el("previewRightTitle").textContent=el("gateTitle").value;
+ };
+ const renderPreview=async()=>{
+  if(!previewDoc)return;
+  const version=++previewVersion;
+  if(renderTask){try{renderTask.cancel();}catch{}}
+  const mode=el("sppbPages").value;
+  previewPage=mode==="last"?pageCount:mode==="first"?1:Math.max(1,Math.min(pageCount,previewPage));
+  el("previewPage").textContent=previewPage+" / "+pageCount;
+  el("previewPrev").disabled=mode!=="all"||previewPage<=1;
+  el("previewNext").disabled=mode!=="all"||previewPage>=pageCount;
+  try{
+   const page=await previewDoc.getPage(previewPage);if(version!==previewVersion)return;
+   const base=page.getViewport({scale:1}), scale=Math.min(2,1000/base.width);
+   const viewport=page.getViewport({scale});canvas.width=viewport.width;canvas.height=viewport.height;
+   renderTask=page.render({canvasContext:canvas.getContext("2d"),viewport});
+   await renderTask.promise;if(version!==previewVersion)return;
+   preview.hidden=false;syncOverlay();
+  }catch(e){if(e.name!=="RenderingCancelledException")status("Preview gagal: "+e.message);}
+ };
+ const loadPreview=async()=>{
+  const f=el("sppbFile").files[0];const version=++previewVersion;
+  if(renderTask){try{renderTask.cancel();}catch{}}
+  if(previewDoc){try{await previewDoc.destroy();}catch{}previewDoc=null;}
+  preview.hidden=true;
+  if(!f)return;
+  if(!window.pdfjsLib){status("Pustaka preview belum tersedia. Muat ulang halaman.");return;}
+  try{
+   window.pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js";
+   const doc=await window.pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;
+   if(version!==previewVersion){await doc.destroy();return;}
+   previewDoc=doc;pageCount=doc.numPages;previewPage=1;await renderPreview();
+  }catch(e){status("Preview gagal: "+e.message);}
+ };
+ el("sppbFile").addEventListener("change",loadPreview);
+ el("sppbPages").addEventListener("change",renderPreview);
+ el("previewPrev").addEventListener("click",()=>{previewPage--;renderPreview();});
+ el("previewNext").addEventListener("click",()=>{previewPage++;renderPreview();});
+ el("previewReset").addEventListener("click",()=>{updateType();syncOverlay();});
+ keys.forEach(k=>el("pos"+k).addEventListener("input",syncOverlay));
+ prefixes.forEach(p=>el(p+"Title").addEventListener("input",syncOverlay));
+ type.addEventListener("change",syncOverlay);el("sppbMode").addEventListener("change",syncOverlay);
+ let drag=null;
+ overlay.addEventListener("pointerdown",e=>{
+  if(e.button!==0)return;e.preventDefault();
+  drag={id:e.pointerId,px:e.clientX,py:e.clientY,vals:position(),resize:e.target.id==="previewResize"};
+  overlay.setPointerCapture(e.pointerId);
+ });
+ overlay.addEventListener("pointermove",e=>{
+  if(!drag||e.pointerId!==drag.id)return;
+  const rect=el("previewSheet").getBoundingClientRect(),dx=(e.clientX-drag.px)/rect.width*100,dy=(e.clientY-drag.py)/rect.height*100;
+  let [x,y,w,h]=drag.vals;
+  if(drag.resize){w=Math.max(8,Math.min(100-x,w+dx));h=Math.max(4,Math.min(100-y,h+dy));}
+  else{x=Math.max(0,Math.min(100-w,x+dx));y=Math.max(0,Math.min(100-h,y+dy));}
+  setPosition([x,y,w,h]);
+ });
+ const stopDrag=()=>{drag=null;};overlay.addEventListener("pointerup",stopDrag);overlay.addEventListener("pointercancel",stopDrag);overlay.addEventListener("lostpointercapture",stopDrag);
+ syncOverlay();
+
  el("sppbGenerate").addEventListener("click",async()=>{
   const files=Array.from(el("sppbFile").files);if(!files.length)return status("Pilih PDF terlebih dahulu.");
   const vals=prefixes.map(p=>({title:el(p+"Title").value.trim(),day:el(p+"Blank").checked?"":el(p+"Day").value,date:el(p+"Blank").checked?"":dateText(el(p+"Date").value),time:el(p+"Time").value.trim()}));
