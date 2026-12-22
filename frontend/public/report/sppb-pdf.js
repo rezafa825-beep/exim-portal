@@ -33,12 +33,12 @@
       if(page.getRotation().angle!==0) throw Error("PDF berotasi belum didukung.");
       const font=await pdf.embedFont(StandardFonts.Helvetica), bold=await pdf.embedFont(StandardFonts.HelveticaBold);
       // Coordinates proportional to the supplied 595 x 842 pt SPPB template.
-      const sx=w/595, sy=h/842, x=350*sx, top=416*sy, bw=225*sx, bh=104*sy;
+      const sx=w/595, sy=h/842, x=350*sx, top=416*sy, bw=205*sx, bh=88*sy;
       const Y = y => h-y;
       const black=rgb(0,0,0), white=rgb(1,1,1);
       const line=(x1,y1,x2,y2)=>page.drawLine({start:{x:x1,y:Y(y1)},end:{x:x2,y:Y(y2)},thickness:0.9*Math.min(sx,sy),color:black});
       page.drawRectangle({x,y:Y(top+bh),width:bw,height:bh,color:white,borderColor:black,borderWidth:1*Math.min(sx,sy)});
-      line(x+bw/2,top,x+bw/2,top+bh); line(x,top+18*sy,x+bw,top+22*sy);
+      line(x+bw/2,top,x+bw/2,top+bh); line(x,top+18*sy,x+bw,top+18*sy);
       const txt=(s,xx,yy,size,f=font)=>page.drawText(s,{x:xx,y:Y(yy),size:size*Math.min(sx,sy),font:f,color:black});
       ["SELESAI STUFFING","GATE OUT"].forEach((s,i)=>{
         const cx=x+i*bw/2, size=8*Math.min(sx,sy), tw=bold.widthOfTextAtSize(s,size);
