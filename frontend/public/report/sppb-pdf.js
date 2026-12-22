@@ -14,11 +14,13 @@
   custom:{titles:["GATE IN","GATE OUT"],pos:[58.82,64.13,33.61,9.5]}
  };
  const updateType=()=>{
-  const tpl=templates[type.value];
+  const mode=el("sppbMode");
+  el("sppbModeLabel").hidden=type.value!=="261";
+  const tpl=type.value==="261"&&mode.value==="in"?{titles:["GATE IN","SELESAI BONGKAR"],pos:[58.82,86,33.61,9.5]}:templates[type.value];
   prefixes.forEach((p,i)=>{el(p+"Title").value=tpl.titles[i];el("sppbTitle"+(i?"Gate":"Stuff")).textContent=tpl.titles[i];});
   ["X","Y","W","H"].forEach((k,i)=>el("pos"+k).value=tpl.pos[i]);
  };
- type.addEventListener("change",updateType);updateType();
+ type.addEventListener("change",updateType);el("sppbMode").addEventListener("change",updateType);updateType();
  prefixes.forEach(p=>{
   el(p+"Date").value=today;el(p+"Day").value=dayOf(today);
   el(p+"Date").addEventListener("change",()=>el(p+"Day").value=dayOf(el(p+"Date").value));
