@@ -171,6 +171,9 @@
       <div class="grid"><label>Jarak kiri (%)<input id="posX" type="number" min="0" max="100" step="0.1" value="58.82"></label><label>Jarak atas (%)<input id="posY" type="number" min="0" max="100" step="0.1" value="49.41"></label><label>Lebar (%)<input id="posW" type="number" min="0" max="100" step="0.1" value="33.61"></label><label>Tinggi (%)<input id="posH" type="number" min="0" max="100" step="0.1" value="9.5"></label></div>
       <label>Halaman<select id="sppbPages"><option value="first">Halaman pertama</option><option value="all">Semua halaman</option><option value="last">Halaman terakhir</option></select></label>
       </details>
+<section style="margin-top:16px"><h3>Preview &amp; Atur Posisi</h3><p class="hint">Geser kotak dengan mouse atau sentuhan. Tarik pegangan kanan bawah untuk mengubah ukuran. Preview PDF pertama; posisi berlaku untuk semua file.</p>
+<div class="actions"><button type="button" id="previewReset" class="secondary">Reset posisi default</button><button type="button" id="previewPrev" class="secondary">Sebelumnya</button><span id="previewPage">1 / 1</span><button type="button" id="previewNext" class="secondary">Berikutnya</button></div>
+<div id="sppbPreview" hidden style="margin:12px auto;max-width:760px;border:1px solid #aab4c0"><div id="previewSheet" style="position:relative;line-height:0;overflow:hidden"><canvas id="sppbCanvas" style="display:block;width:100%;height:auto"></canvas><div id="sppbOverlay" style="position:absolute;box-sizing:border-box;border:1px solid black;background:white;color:black;cursor:move;touch-action:none;display:flex;line-height:1.1;user-select:none"><div style="width:50%;border-right:1px solid black;text-align:center;font-size:clamp(5px,1.1vw,10px);overflow:hidden"><b id="previewLeftTitle"></b><div style="border-top:1px solid black;text-align:left;padding:2px">Hari :<br>Tanggal :<br>Jam :</div></div><div style="width:50%;text-align:center;font-size:clamp(5px,1.1vw,10px);overflow:hidden"><b id="previewRightTitle"></b><div style="border-top:1px solid black;text-align:left;padding:2px">Hari :<br>Tanggal :<br>Jam :</div></div><span id="previewResize" title="Ubah ukuran" style="position:absolute;right:0;bottom:0;width:14px;height:14px;background:#2675d8;cursor:nwse-resize;touch-action:none"></span></div></div></div></section>
       <p class="hint">Hari dan tanggal default hari ini (WIB). Bisa dikosongkan. Semua file menggunakan isian dan posisi yang sama. Periksa hasil sebelum digunakan.</p>
       <div class="actions"><button id="sppbGenerate" type="button">Edit &amp; Unduh PDF</button></div>
       <p id="sppbStatus" class="hint" role="status" aria-live="polite"></p>
@@ -179,7 +182,8 @@
   </main>
   <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
-  <script src="sppb-pdf.js?v=11"></script>
+  <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
+  <script src="sppb-pdf.js?v=12"></script>
   <script src="app.js?v=20261126-excelpanel1"></script>
 </body>
 </html>
