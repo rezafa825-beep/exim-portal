@@ -7,6 +7,15 @@
   const dayOf = s => { if(!/^\d{4}-\d{2}-\d{2}$/.test(s)) return ""; const d=new Date(s+"T12:00:00Z"); return isNaN(d)? "":days[d.getUTCDay()]; };
   const dateText = s => s ? s.split("-").reverse().join("-") : "";
   const timeOK = s => !s || /^(0[1-9]|1[0-9]|2[0-3]):[0-5][0-9]$/.test(s) || s==="24:00";
+  const type=el("sppbType");
+  const updateType=()=>{
+    const titles=type.value==="40"?["GATE IN","SELESAI BONGKAR"]:["SELESAI STUFFING","GATE OUT"];
+    el("sppbTitleStuff").textContent=titles[0];
+    el("sppbTitleGate").textContent=titles[1];
+    el("sppbBlankStuff").textContent="Kosongkan hari dan tanggal "+titles[0];
+    el("sppbBlankGate").textContent="Kosongkan hari dan tanggal "+titles[1];
+  };
+  type.addEventListener("change",updateType); updateType();
   for(const prefix of ["stuff","gate"]) {
     el(prefix+"Blank").addEventListener("change",()=>{
       const blank=el(prefix+"Blank").checked;
