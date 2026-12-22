@@ -8,6 +8,11 @@
   const dateText = s => s ? s.split("-").reverse().join("-") : "";
   const timeOK = s => !s || /^(0[1-9]|1[0-9]|2[0-3]):[0-5][0-9]$/.test(s) || s==="24:00";
   for(const prefix of ["stuff","gate"]) {
+    el(prefix+"Blank").addEventListener("change",()=>{
+      const blank=el(prefix+"Blank").checked;
+      el(prefix+"Day").disabled=blank;
+      el(prefix+"Date").disabled=blank;
+    });
     el(prefix+"Date").value=date;
     el(prefix+"Day").value=dayOf(date);
     el(prefix+"Date").addEventListener("change",()=>{el(prefix+"Day").value=dayOf(el(prefix+"Date").value);});
@@ -21,7 +26,7 @@
       const d=el(prefix+"Date").value, h=el(prefix+"Day").value, jam=el(prefix+"Time").value.trim();
       
       if(!timeOK(jam)) return status("Format jam harus 01:00–23:59 atau 24:00, atau kosong.");
-      values.push([h,dateText(d),jam]);
+      values.push(el(prefix+"Blank").checked ? ["","",jam] : [h,dateText(d),jam]);
     }
     const btn=el("sppbGenerate"); btn.disabled=true;
     try {
