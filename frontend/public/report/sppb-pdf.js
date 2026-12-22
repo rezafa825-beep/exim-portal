@@ -38,15 +38,15 @@
       const black=rgb(0,0,0), white=rgb(1,1,1);
       const line=(x1,y1,x2,y2)=>page.drawLine({start:{x:x1,y:Y(y1)},end:{x:x2,y:Y(y2)},thickness:0.9*Math.min(sx,sy),color:black});
       page.drawRectangle({x,y:Y(top+bh),width:bw,height:bh,color:white,borderColor:black,borderWidth:1*Math.min(sx,sy)});
-      line(x+bw/2,top,x+bw/2,top+bh); line(x,top+22*sy,x+bw,top+22*sy);
+      line(x+bw/2,top,x+bw/2,top+bh); line(x,top+18*sy,x+bw,top+22*sy);
       const txt=(s,xx,yy,size,f=font)=>page.drawText(s,{x:xx,y:Y(yy),size:size*Math.min(sx,sy),font:f,color:black});
       ["SELESAI STUFFING","GATE OUT"].forEach((s,i)=>{
-        const cx=x+i*bw/2, size=9*Math.min(sx,sy), tw=bold.widthOfTextAtSize(s,size);
-        txt(s,cx+(bw/2-tw)/2,top+15*sy,9,bold);
+        const cx=x+i*bw/2, size=8*Math.min(sx,sy), tw=bold.widthOfTextAtSize(s,size);
+        txt(s,cx+(bw/2-tw)/2,top+13*sy,8,bold);
         ["Hari","Tanggal","Jam"].forEach((label,j)=>{
-          const yy=top+(40+j*25)*sy;
-          txt(label,cx+7*sx,yy,9); txt(":",cx+48*sx,yy,9);
-          txt(values[i][j],cx+55*sx,yy,9);
+          const yy=top+(34+j*20)*sy;
+          txt(label,cx+5*sx,yy,8); txt(":",cx+39*sx,yy,8);
+          txt(values[i][j],cx+45*sx,yy,8);
         });
       });
       const bytes=await pdf.save(), blob=new Blob([bytes],{type:"application/pdf"}), url=URL.createObjectURL(blob);
