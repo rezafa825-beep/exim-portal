@@ -42,6 +42,7 @@
   Object.assign(overlay.style,{left:x+"%",top:y+"%",width:w+"%",height:h+"%"});
   el("previewLeftTitle").textContent=el("stuffTitle").value;
   el("previewRightTitle").textContent=el("gateTitle").value;
+  prefixes.forEach((p,i)=>{ const blank=el(p+"Blank").checked; const values=[blank?"":el(p+"Day").value,blank?"":dateText(el(p+"Date").value),el(p+"Time").value]; ["Day","Date","Time"].forEach((k,j)=>{el("preview"+i+k).textContent=values[j];}); });
  };
  const renderPreview=async()=>{
   if(!previewDoc)return;
@@ -81,7 +82,7 @@
  el("previewNext").addEventListener("click",()=>{previewPage++;renderPreview();});
  el("previewReset").addEventListener("click",()=>{updateType();syncOverlay();});
  keys.forEach(k=>el("pos"+k).addEventListener("input",syncOverlay));
- prefixes.forEach(p=>el(p+"Title").addEventListener("input",syncOverlay));
+ prefixes.forEach(p=>["Title","Day","Date","Time","Blank"].forEach(k=>{ el(p+k).addEventListener("input",syncOverlay);el(p+k).addEventListener("change",syncOverlay); }));
  type.addEventListener("change",syncOverlay);el("sppbMode").addEventListener("change",syncOverlay);
  let drag=null;
  overlay.addEventListener("pointerdown",e=>{
