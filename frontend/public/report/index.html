@@ -144,8 +144,33 @@
       <div id="trackingPreview" class="tracking-preview empty" role="region" aria-label="Pratinjau tracking BC 4.0">Pilih jenis dokumen BC 4.0 dan centang dokumen pada bagian 5 untuk menampilkan data tracking.</div>
       <p id="trackingStatus" class="hint" role="status" aria-live="polite" aria-live="polite"></p>
     </section>
+    <section class="panel" id="sppbPdfPanel">
+      <h2>Edit PDF SPPB</h2>
+      <p class="hint">Tambahkan kotak Selesai Stuffing dan Gate Out pada SPPB satu halaman. File diproses di browser, bukan dikirim ke server.</p>
+      <label for="sppbFile">Pilih PDF SPPB</label>
+      <input id="sppbFile" type="file" accept=".pdf,application/pdf">
+      <div class="grid" style="margin-top:16px">
+        <fieldset style="border:1px solid #ccd4df;border-radius:8px;min-width:0;display:grid;gap:10px">
+          <legend><strong>SELESAI STUFFING</strong></legend>
+          <label>Hari<select id="stuffDay"><option>Senin</option><option>Selasa</option><option>Rabu</option><option>Kamis</option><option>Jumat</option><option>Sabtu</option><option>Minggu</option></select></label>
+          <label>Tanggal<input id="stuffDate" type="date" required></label>
+          <label>Jam (WIB, 24 jam)<input id="stuffTime" type="text" inputmode="numeric" placeholder="00:00" maxlength="5"></label>
+        </fieldset>
+        <fieldset style="border:1px solid #ccd4df;border-radius:8px;min-width:0;display:grid;gap:10px">
+          <legend><strong>GATE OUT</strong></legend>
+          <label>Hari<select id="gateDay"><option>Senin</option><option>Selasa</option><option>Rabu</option><option>Kamis</option><option>Jumat</option><option>Sabtu</option><option>Minggu</option></select></label>
+          <label>Tanggal<input id="gateDate" type="date" required></label>
+          <label>Jam (WIB, 24 jam)<input id="gateTime" type="text" inputmode="numeric" placeholder="00:00" maxlength="5"></label>
+        </fieldset>
+      </div>
+      <p class="hint">Hari dan tanggal otomatis mengikuti hari ini (WIB), dapat diubah. Jam boleh kosong; isi 01:00–23:59 atau 24:00.</p>
+      <div class="actions"><button id="sppbGenerate" type="button">Edit &amp; Unduh PDF</button></div>
+      <p id="sppbStatus" class="hint" role="status" aria-live="polite"></p>
+    </section>
     <footer>Pemrosesan Excel dilakukan di browser · Periksa hasil sebelum dikirim.</footer>
   </main>
+  <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+  <script src="sppb-pdf.js?v=1"></script>
   <script src="app.js?v=20261126-excelpanel1"></script>
 </body>
 </html>
