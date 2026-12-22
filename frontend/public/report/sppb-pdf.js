@@ -38,14 +38,15 @@
       if(page.getRotation().angle!==0) throw Error("PDF berotasi belum didukung.");
       const font=await pdf.embedFont(StandardFonts.Helvetica), bold=await pdf.embedFont(StandardFonts.HelveticaBold);
       // Coordinates proportional to the supplied 595 x 842 pt SPPB template.
-      const sx=w/595, sy=h/842, x=350*sx, top=416*sy, bw=200*sx, bh=80*sy;
+      const inbound=type.value==="40";
+      const sx=w/595, sy=h/842, x=350*sx, top=(inbound?540:416)*sy, bw=200*sx, bh=80*sy;
       const Y = y => h-y;
       const black=rgb(0,0,0), white=rgb(1,1,1);
       const line=(x1,y1,x2,y2)=>page.drawLine({start:{x:x1,y:Y(y1)},end:{x:x2,y:Y(y2)},thickness:0.9*Math.min(sx,sy),color:black});
       page.drawRectangle({x,y:Y(top+bh),width:bw,height:bh,color:white,borderColor:black,borderWidth:1*Math.min(sx,sy)});
       line(x+bw/2,top,x+bw/2,top+bh); line(x,top+17*sy,x+bw,top+17*sy);
       const txt=(s,xx,yy,size,f=font)=>page.drawText(s,{x:xx,y:Y(yy),size:size*Math.min(sx,sy),font:f,color:black});
-      ["SELESAI STUFFING","GATE OUT"].forEach((s,i)=>{
+      (inbound?["GATE IN","SELESAI BONGKAR"]:["SELESAI STUFFING","GATE OUT"]).forEach((s,i)=>{
         const cx=x+i*bw/2, size=8*Math.min(sx,sy), tw=bold.widthOfTextAtSize(s,size);
         txt(s,cx+(bw/2-tw)/2,top+13*sy,8,bold);
         ["Hari","Tanggal","Jam"].forEach((label,j)=>{
