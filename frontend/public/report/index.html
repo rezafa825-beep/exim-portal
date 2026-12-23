@@ -120,6 +120,7 @@
       <h2>6. Pratinjau laporan WhatsApp</h2>
       <div class="actions">
         <button type="button" id="generateBtn" disabled>Buat / Perbarui Laporan</button>
+        <button type="button" id="sealReviewBtn" class="secondary" disabled>Buat Segel</button>
         <button type="button" id="copyBtn" class="secondary" disabled>Salin Laporan WhatsApp</button>
       </div>
       <textarea id="output" aria-label="Pratinjau laporan WhatsApp" aria-describedby="outputStatus" rows="18" placeholder="Laporan WhatsApp akan tampil di sini..." spellcheck="false"></textarea>
@@ -184,6 +185,12 @@
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
   <script src="sppb-pdf.js?v=13"></script>
-  <script src="app.js?v=20261126-excelpanel1"></script>
+  <dialog id="sealReviewDialog" style="width:min(760px,94vw);max-height:85vh;overflow:auto;border:1px solid #ccd4df;border-radius:14px;padding:20px;background:white;color:#172b40">
+    <h2>Review Penulisan Segel</h2>
+    <p class="hint">Data mengikuti filter laporan aktif. Nomor segel dan pendaftaran diurutkan terpisah; periksa pasangan sebelum digunakan.</p>
+    <div id="sealReviewContent"></div>
+    <div class="actions"><button type="button" id="sealReviewClose" class="secondary">Tutup</button></div>
+  </dialog>
+  <script src="app.js?v=20261223-seal1"></script>
 </body>
 </html>
