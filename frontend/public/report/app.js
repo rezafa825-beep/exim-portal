@@ -679,6 +679,7 @@ function refreshAll() {
   const hasRecords = records.length > 0;
   $("generateBtn").disabled = !hasRecords;
   $("copyBtn").disabled = !hasRecords;
+  $("sealReviewBtn").disabled = !hasRecords;
   $("selectAllExportBtn").disabled = !hasRecords;
   $("clearExportSelectionBtn").disabled = !exportSelected.size;
   renderExportList();
@@ -742,7 +743,7 @@ $("excelFile").addEventListener("change", async (event) => {
 $("clearFilesBtn").addEventListener("click",()=>{
   uploadedFiles.clear(); records=[]; redNumbers.clear(); excludedNumbers.clear(); exportSelected.clear();
   $("excludeManual").value=""; $("redManual").value=""; $("docType").disabled=true; $("partyMode").disabled=true; $("partyName").disabled=true;
-  $("generateBtn").disabled=true; $("copyBtn").disabled=true;
+  $("generateBtn").disabled=true; $("copyBtn").disabled=true; $("sealReviewBtn").disabled=true;
   $("copyExcelBtn").disabled=true; $("exportBtn").disabled=true;
   $("copyTrackingBtn").disabled=true; $("exportTrackingBtn").disabled=true; $("trackingPanel").hidden=true; $("trackingPreview").textContent="Unggah Excel untuk menampilkan data tracking."; $("excelExportStatus").textContent="Pilih dokumen pada bagian 5 untuk mengaktifkan fitur ini.";
   $("exportList").className="export-list empty"; $("exportList").textContent="Unggah Excel untuk menampilkan dokumen.";
@@ -788,3 +789,26 @@ $("movementDate").value = dateInputToday();
 updateExcludeStatus();
 updateRedStatus();
 renderTrackingPreview();
+
+/* Review segel: mengikuti filter laporan, bukan pilihan ekspor Excel. */
+function showSealReview() {
+  const mode = currentPartyMode(), filter = $("partyName").value;
+  const docs = selectedTypeRecords().map(r=>({...r, party:mode==="customer"?r.customerName:r.supplierName}))
+    .filter(r=>r.party && (filter==="__ALL__" || r.party===filter) && !isExcluded(r));
+  const root=$("sealReviewContent"); root.replaceChildren();
+  const groups=new Map();
+  docs.forEach(r=>{const k=r.party+"\\0"+dateText(r.regDate);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(r);});
+  if(!groups.size){root.textContent="Tidak ada dokumen sesuai filter laporan.";return;}
+  for(const rows of groups.values()){
+    const card=document.createElement("section");card.style.cssText="border:1px solid #cbd5e1;border-radius:10px;padding:14px;margin:12px 0";
+    const seals=[...new Set(rows.flatMap(r=>r.seals))].sort(naturalSort);
+    const regs=rows.map(r=>r.regNo).filter(n=>n && !n.startsWith("(") && n!=="0").sort(naturalSort);
+    const packs=new Map();rows.forEach(r=>r.packages.forEach((v,k)=>packs.set(k,(packs.get(k)||0)+v)));
+    const fields=[["Nomor Segel",seals.join(", ")||"-"],["Nomor Pendaftaran",regs.join(", ")||"-"],["Total Kemasan",packageText(packs)],["Tujuan Perusahaan",rows[0].party],["Tanggal Dokumen",dateText(rows[0].regDate)||"-"]];
+    fields.forEach(([label,value])=>{const line=document.createElement("p");line.style.cssText="margin:8px 0;overflow-wrap:anywhere";const b=document.createElement("strong");b.textContent=label+" : ";line.append(b,document.createTextNode(value));card.append(line);});
+    const detail=document.createElement("details");const summary=document.createElement("summary");summary.textContent="Rincian per dokumen ("+rows.length+")";detail.append(summary);
+    rows.slice().sort((a,b)=>naturalSort(a.regNo,b.regNo)).forEach(r=>{const line=document.createElement("p");line.textContent=r.regNo+" | Segel: "+(r.seals.join(", ")||"-")+" | Kemasan: "+packageText(r.packages);detail.append(line);});card.append(detail);root.append(card);
+  }
+}
+$("sealReviewBtn").addEventListener("click",()=>{showSealReview();$("sealReviewDialog").showModal();});
+$("sealReviewClose").addEventListener("click",()=>$("sealReviewDialog").close());
