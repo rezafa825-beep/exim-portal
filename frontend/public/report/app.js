@@ -791,6 +791,34 @@ updateRedStatus();
 renderTrackingPreview();
 
 /* Review segel: mengikuti filter laporan, bukan pilihan ekspor Excel. */
+function consecutiveSealSet(seals) {
+  const groups=new Map(), highlighted=new Set();
+  for(const seal of seals){
+    const m=String(seal).match(/^(.*?)(\d+)$/);
+    if(!m) continue;
+    const key=JSON.stringify([m[1],m[2].length]);
+    if(!groups.has(key)) groups.set(key,new Map());
+    const n=BigInt(m[2]), values=groups.get(key);
+    if(!values.has(n)) values.set(n,[]);
+    values.get(n).push(seal);
+  }
+  for(const values of groups.values()){
+    const nums=[...values.keys()].sort((a,b)=>a<b?-1:a>b?1:0);
+    let start=0;
+    for(let i=1;i<=nums.length;i++){
+      if(i<nums.length && nums[i]===nums[i-1]+1n) continue;
+      if(i-start>=3) for(let j=start;j<i;j++) for(const seal of values.get(nums[j])) highlighted.add(seal);
+      start=i;
+    }
+  }
+  return highlighted;
+}
+function sealHighlightNode(seal, highlighted){
+  const el=document.createElement(highlighted.has(seal)?"mark":"span");
+  el.textContent=seal;
+  if(highlighted.has(seal)) el.style.cssText="background:#ffeb3b;color:#17212b;padding:1px 3px;border-radius:3px";
+  return el;
+}
 function showSealReview() {
   const mode = currentPartyMode(), filter = $("partyName").value;
   const docs = selectedTypeRecords().map(r=>({...r, party:mode==="customer"?r.customerName:r.supplierName}))
@@ -802,12 +830,13 @@ function showSealReview() {
   for(const rows of groups.values()){
     const card=document.createElement("section");card.style.cssText="border:1px solid #cbd5e1;border-radius:10px;padding:14px;margin:12px 0";
     const seals=[...new Set(rows.flatMap(r=>r.seals))].sort(naturalSort);
+    const highlighted=consecutiveSealSet(seals);
     const regs=rows.map(r=>r.regNo).filter(n=>n && !n.startsWith("(") && n!=="0").sort(naturalSort);
     const packs=new Map();rows.forEach(r=>r.packages.forEach((v,k)=>packs.set(k,(packs.get(k)||0)+v)));
     const fields=[["Nomor Segel",seals.join(", ")||"-"],["Nomor Pendaftaran",regs.join(", ")||"-"],["Total Kemasan",packageText(packs)],["Tujuan Perusahaan",rows[0].party],["Tanggal Dokumen",dateText(rows[0].regDate)||"-"]];
-    fields.forEach(([label,value])=>{const line=document.createElement("p");line.style.cssText="margin:8px 0;overflow-wrap:anywhere";const b=document.createElement("strong");b.textContent=label+" : ";line.append(b,document.createTextNode(value));card.append(line);});
+    fields.forEach(([label,value])=>{const line=document.createElement("p");line.style.cssText="margin:8px 0;overflow-wrap:anywhere";const b=document.createElement("strong");b.textContent=label+" : ";line.append(b);if(label==="Nomor Segel" && seals.length){seals.forEach((seal,i)=>{if(i)line.append(document.createTextNode(", "));line.append(sealHighlightNode(seal,highlighted));});}else line.append(document.createTextNode(value));card.append(line);});
     const detail=document.createElement("details");const summary=document.createElement("summary");summary.textContent="Rincian per dokumen ("+rows.length+")";detail.append(summary);
-    rows.slice().sort((a,b)=>naturalSort(a.regNo,b.regNo)).forEach(r=>{const line=document.createElement("p");line.textContent=r.regNo+" | Segel: "+(r.seals.join(", ")||"-")+" | Kemasan: "+packageText(r.packages);detail.append(line);});card.append(detail);root.append(card);
+    rows.slice().sort((a,b)=>naturalSort(a.regNo,b.regNo)).forEach(r=>{const line=document.createElement("p");line.append(document.createTextNode(r.regNo+" | Segel: "));if(r.seals.length)r.seals.forEach((seal,i)=>{if(i)line.append(document.createTextNode(", "));line.append(sealHighlightNode(seal,highlighted));});else line.append(document.createTextNode("-"));line.append(document.createTextNode(" | Kemasan: "+packageText(r.packages)));detail.append(line);});card.append(detail);root.append(card);
   }
 }
 $("sealReviewBtn").addEventListener("click",()=>{showSealReview();$("sealReviewDialog").showModal();});
