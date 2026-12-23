@@ -820,24 +820,48 @@ function sealHighlightNode(seal, highlighted){
   return el;
 }
 function showSealReview() {
-  const mode = currentPartyMode(), filter = $("partyName").value;
-  const docs = selectedTypeRecords().map(r=>({...r, party:mode==="customer"?r.customerName:r.supplierName}))
+  const mode=currentPartyMode(), filter=$("partyName").value;
+  const docs=selectedTypeRecords().map(r=>({...r,party:mode==="customer"?r.customerName:r.supplierName}))
     .filter(r=>r.party && (filter==="__ALL__" || r.party===filter) && !isExcluded(r));
   const root=$("sealReviewContent"); root.replaceChildren();
   const groups=new Map();
-  docs.forEach(r=>{const k=r.party+"\\0"+dateText(r.regDate);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(r);});
+  docs.forEach(r=>{const k=JSON.stringify([r.party,dateText(r.regDate)]);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(r);});
   if(!groups.size){root.textContent="Tidak ada dokumen sesuai filter laporan.";return;}
-  for(const rows of groups.values()){
-    const card=document.createElement("section");card.style.cssText="border:1px solid #cbd5e1;border-radius:10px;padding:14px;margin:12px 0";
-    const seals=[...new Set(rows.flatMap(r=>r.seals))].sort(naturalSort);
-    const highlighted=consecutiveSealSet(seals);
-    const regs=rows.map(r=>r.regNo).filter(n=>n && !n.startsWith("(") && n!=="0").sort(naturalSort);
+  const blocks=[...groups.values()], labels=["Nomor Segel","Total Kemasan","Kantor","Tujuan Perusahaan","Nomor Pendaftaran","Tanggal Pengiriman"];
+  const done=new Set(); let group=0,step=0,office="KPPBC TMP C CIREBON";
+  const movement=$("movementDate").value;
+  const shipping=movement?dateText(new Date(movement+"T12:00:00")):dateText(new Date());
+  function el(tag,txt,css){const n=document.createElement(tag);if(txt!==undefined)n.textContent=txt;if(css)n.style.cssText=css;return n;}
+  function render(){
+    root.replaceChildren();
+    const rows=blocks[group], seals=[...new Set(rows.flatMap(r=>r.seals))].sort(naturalSort);
+    const hi=consecutiveSealSet(seals);
+    const regs=rows.map(r=>r.regNo).filter(n=>n&&!n.startsWith("(")&&n!=="0").sort(naturalSort);
     const packs=new Map();rows.forEach(r=>r.packages.forEach((v,k)=>packs.set(k,(packs.get(k)||0)+v)));
-    const fields=[["Nomor Segel",seals.join(", ")||"-"],["Nomor Pendaftaran",regs.join(", ")||"-"],["Total Kemasan",packageText(packs)],["Tujuan Perusahaan",rows[0].party],["Tanggal Dokumen",dateText(rows[0].regDate)||"-"]];
-    fields.forEach(([label,value])=>{const line=document.createElement("p");line.style.cssText="margin:8px 0;overflow-wrap:anywhere";const b=document.createElement("strong");b.textContent=label+" : ";line.append(b);if(label==="Nomor Segel" && seals.length){seals.forEach((seal,i)=>{if(i)line.append(document.createTextNode(", "));line.append(sealHighlightNode(seal,highlighted));});}else line.append(document.createTextNode(value));card.append(line);});
-    const detail=document.createElement("details");const summary=document.createElement("summary");summary.textContent="Rincian per dokumen ("+rows.length+")";detail.append(summary);
-    rows.slice().sort((a,b)=>naturalSort(a.regNo,b.regNo)).forEach(r=>{const line=document.createElement("p");line.append(document.createTextNode(r.regNo+" | Segel: "));if(r.seals.length)r.seals.forEach((seal,i)=>{if(i)line.append(document.createTextNode(", "));line.append(sealHighlightNode(seal,highlighted));});else line.append(document.createTextNode("-"));line.append(document.createTextNode(" | Kemasan: "+packageText(r.packages)));detail.append(line);});card.append(detail);root.append(card);
+    root.append(el("p","Grup "+(group+1)+" / "+blocks.length+" • "+rows[0].party+" • "+dateText(rows[0].regDate),"font-weight:600;color:#475569"));
+    const progress=el("div",undefined,"display:flex;gap:5px;margin:12px 0");
+    labels.forEach((label,i)=>{const bar=el("div",undefined,"height:6px;flex:1;border-radius:5px;background:"+(done.has(group+':'+i)?"#16a34a":i===step?"#2563eb":"#e2e8f0"));bar.title=label;progress.append(bar);});root.append(progress);
+    const panel=el("section",undefined,"border:2px solid #2563eb;border-radius:12px;padding:18px;background:#eff6ff;color:#172b40;min-height:150px");
+    panel.append(el("div","LANGKAH "+(step+1)+" / 6","font-size:12px;font-weight:700;color:#1d4ed8;letter-spacing:.06em"));
+    panel.append(el("h3",labels[step],"margin:8px 0 14px;font-size:20px"));
+    const value=el("div",undefined,"font-size:24px;font-weight:700;line-height:1.6;overflow-wrap:anywhere;font-variant-numeric:tabular-nums");
+    if(step===0){if(!seals.length)value.textContent="-";seals.forEach((seal,i)=>{if(i)value.append(document.createTextNode(", "));value.append(sealHighlightNode(seal,hi));});}
+    else if(step===1)value.textContent=packageText(packs);
+    else if(step===2){const input=el("input");input.value=office;input.setAttribute("aria-label","Kantor");input.style.cssText="width:100%;font-size:22px;padding:8px;border:1px solid #94a3b8;border-radius:6px";input.addEventListener("input",()=>office=input.value);value.append(input);}
+    else if(step===3)value.textContent=rows[0].party;
+    else if(step===4)value.textContent=regs.join(", ")||"-";
+    else value.textContent=shipping;
+    panel.append(value);root.append(panel);
+    const nav=el("div",undefined,"display:flex;gap:8px;flex-wrap:wrap;margin:14px 0");
+    function btn(label,action,primary,disabled=false){const n=el("button",label,"padding:9px 14px;border-radius:7px;border:1px solid #94a3b8;cursor:pointer;background:"+(primary?"#1d4ed8":"#f1f5f9")+";color:"+(primary?"white":"#172b40"));n.type="button";n.disabled=disabled;n.addEventListener("click",action);return n;}
+    nav.append(btn("Sebelumnya",()=>{if(step>0)step--;else if(group>0){group--;step=5;}render();},false,group===0&&step===0));
+    nav.append(btn(step===5&&group===blocks.length-1?"Selesai":"Selesai & lanjut",()=>{done.add(group+":"+step);if(step<5)step++;else if(group<blocks.length-1){group++;step=0;}else{$("sealReviewDialog").close();return;}render();},true));
+    root.append(nav);
+    const list=el("div",undefined,"display:flex;gap:6px;flex-wrap:wrap;margin-top:12px");
+    labels.forEach((label,i)=>{const n=btn((done.has(group+":"+i)?"✓ ":"")+(i+1)+". "+label,()=>{step=i;render();},false);n.style.fontSize="12px";if(i===step)n.style.borderColor="#2563eb";list.append(n);});root.append(list);
+    if(blocks.length>1){const groupsNav=el("div",undefined,"display:flex;gap:8px;margin-top:12px");groupsNav.append(btn("Grup sebelumnya",()=>{group--;step=0;render();},false,group===0),btn("Grup berikutnya",()=>{group++;step=0;render();},false,group===blocks.length-1));root.append(groupsNav);}
   }
+  render();
 }
 $("sealReviewBtn").addEventListener("click",()=>{showSealReview();$("sealReviewDialog").showModal();});
 $("sealReviewClose").addEventListener("click",()=>$("sealReviewDialog").close());
