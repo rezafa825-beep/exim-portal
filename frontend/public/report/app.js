@@ -859,6 +859,17 @@ function showSealReview() {
     root.append(nav);
     const list=el("div",undefined,"display:flex;gap:6px;flex-wrap:wrap;margin-top:12px");
     labels.forEach((label,i)=>{const n=btn((done.has(group+":"+i)?"✓ ":"")+(i+1)+". "+label,()=>{step=i;render();},false);n.style.fontSize="12px";if(i===step)n.style.borderColor="#2563eb";list.append(n);});root.append(list);
+    const summary=el("section",undefined,"margin-top:18px;border:1px solid #cbd5e1;border-radius:10px;padding:14px;background:#fff;color:#172b40");
+    summary.append(el("h3","Ringkasan seluruh data","margin:0 0 12px;font-size:17px"));
+    const fields=[["Nomor Segel",null],["Total Kemasan",packageText(packs)],["Kantor",office],["Tujuan Perusahaan",rows[0].party],["Nomor Pendaftaran",regs.join(", ")||"-"],["Tanggal Pengiriman",shipping]];
+    fields.forEach(([label,val],i)=>{
+      const line=el("div",undefined,"padding:8px 0;border-top:1px solid #e2e8f0;line-height:1.5;overflow-wrap:anywhere");
+      line.append(el("strong",label+" : "));
+      if(i===0){if(!seals.length)line.append(document.createTextNode("-"));seals.forEach((seal,j)=>{if(j)line.append(document.createTextNode(", "));line.append(sealHighlightNode(seal,hi));});}
+      else line.append(document.createTextNode(val||"-"));
+      summary.append(line);
+    });
+    root.append(summary);
     if(blocks.length>1){const groupsNav=el("div",undefined,"display:flex;gap:8px;margin-top:12px");groupsNav.append(btn("Grup sebelumnya",()=>{group--;step=0;render();},false,group===0),btn("Grup berikutnya",()=>{group++;step=0;render();},false,group===blocks.length-1));root.append(groupsNav);}
   }
   render();
